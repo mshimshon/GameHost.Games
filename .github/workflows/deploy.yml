@@ -49,7 +49,7 @@ jobs:
           fetch-depth: 0
 
       - name: Create Release
-        if: ${{ env.ACT }}
+        if: ${{ !env.ACT }}
         shell: bash
         run: bash -e .github/workflows/composition/deploy_parts.sh
         env:

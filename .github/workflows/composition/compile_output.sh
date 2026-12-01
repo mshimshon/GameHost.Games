@@ -55,7 +55,7 @@ for csproj in $allProjects; do
     echo "::error::$projDir/config/dependencies.json must be present"
     exit 1
   }
-  changelog_file="/tmp/output/${name}.{$VERSION}.md"
+  changelog_file="/$OUT/${name}.$VERSION.md"
   if [ ! -f "$changelog_file" ]; then
     echo "Skipping $name: Changelog not found at $changelog_file"
     continue
@@ -63,7 +63,6 @@ for csproj in $allProjects; do
   dotnet publish "$csproj" \
     -c Release \
     -r linux-x64 \
-    --self-contained true \
     -o "$BUILD/$name" \
     -p:InformationalVersion="$VERSION" \
     -p:FileVersion="$VERSION_NS" \
