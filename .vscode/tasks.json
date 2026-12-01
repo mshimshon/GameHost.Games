@@ -1,6 +1,40 @@
 {
     "version": "2.0.0",
-    "tasks": []
+    "tasks": [
+        {
+            "label": "Act Workflow Preview Build",
+            "command": "act",
+            "type": "shell",
+            "args": [
+                "workflow_dispatch",
+                "-W",
+                ".github/workflows/build.yml",
+                "--artifact-server-path",
+                ".\\.bin\\.artifacts",
+                "-e",
+                ".github/workflows/event.json"
+            ],
+            "problemMatcher": "$msCompile"
+        },
+        {
+            "label": "Act Deploy Preview (Test)",
+            "command": "act",
+            "type": "shell",
+            "args": [
+                "pull_request",
+                "-W",
+                ".github/workflows/deploy.yml",
+                "-e",
+                ".github/workflows/event.json",
+                "--artifact-server-path",
+                ".\\.bin\\.artifacts"
+            ],
+            "problemMatcher": "$msCompile",
+            "dependsOn": [
+                "Act Workflow Preview Build"
+            ]
+        }
+    ]
 }
 // $GITHUB_WORKSPACE/src/LunaticPanel.Hybrid/LunaticPanel.Hybrid.Web/LunaticPanel.Hybrid.Web.csproj \
 // -c Release \
