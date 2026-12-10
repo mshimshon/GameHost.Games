@@ -2,6 +2,7 @@
 
 internal class SteamInstallation : ISteamInstallation
 {
+
     public SteamInstallation()
     {
 

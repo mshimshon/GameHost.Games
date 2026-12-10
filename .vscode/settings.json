@@ -1,8 +1,8 @@
 {
-    "dotnet.defaultSolution": "GameHost.Games.slnx",
     "git.showActionButton": {
         "commit": true,
         "publish": false,
         "sync": false,
-    }
+    },
+    "dotnet.defaultSolution": "src/GameHost.Games.slnx"
 }

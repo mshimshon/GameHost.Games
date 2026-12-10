@@ -1,0 +1,25 @@
+{
+  "config": {
+    "displayName": "Configuration File",
+    "schematic": [
+      {
+        "key": "Map",
+        "type": "string",
+        "label": "Server Name",
+        "description": "Enter the foldername of the mod found in \\Steam\\steamapps\\workshop\\modID\\mods\\modName\\media\\maps\\",
+        "defaultValue": "Muldraugh, KY",
+        "required": true,
+        "editable": true,
+        "Validations": [
+          {
+            "type": "LengthConstraint",
+            "data": {
+              "min": 10,
+              "max": 100
+            }
+          }
+        ]
+      }
+    ]
+  }
+}

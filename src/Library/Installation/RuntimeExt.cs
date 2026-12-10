@@ -16,7 +16,7 @@ public static class RuntimeExt
         bool pass = true;
         pass = await commandService.CheckUsernameExistCommand().ExecPayloadAsync<bool>(ct);
         if (!pass) return false;
-        pass = await commandService.CheckDependencyCommand(BaseInfo.dependencies).ExecPayloadAsync<bool>(ct);
+        pass = await commandService.CheckDependencyCommand(BaseInfo.SystemDependencies).ExecPayloadAsync<bool>(ct);
         if (!pass) return false;
         return pass;
     }

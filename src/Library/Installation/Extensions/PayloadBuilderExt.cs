@@ -1,4 +1,5 @@
 ﻿using System.Text.Json;
+using LunaticPanel.Core.Abstraction.Extensions;
 
 namespace GameHost.Games.Lib.Installation.Extensions;
 
@@ -11,7 +12,7 @@ public static class PayloadBuilderExt
         if (payload.GetType() == typeof(string))
             json = payload.ToString()!;
         else
-            json = JsonSerializer.Serialize(payload, BaseInfo.jsonSerializerOptions);
+            json = JsonSerializer.Serialize(payload, JsonCommonExt.Options);
         string payloadString = $"<<<PAYLOAD_BEGIN>>>\n{json}\n<<<PAYLOAD_END>>>";
         Console.Out.WriteLine(payloadString);
         return Task.CompletedTask;

@@ -9,4 +9,5 @@ public interface IServerControlService
     Task StopAsync(string serverName, CancellationToken ct = default);
     Task StartAsync(string serverName, CancellationToken ct = default);
     Task RestartAsync(string serverName, CancellationToken ct = default);
+
 }

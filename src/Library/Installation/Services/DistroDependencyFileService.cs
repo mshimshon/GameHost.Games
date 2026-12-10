@@ -2,13 +2,13 @@
 using GameHost.Games.Lib.Installation.Payloads.Responses;
 using LunaticPanel.Core.Utils.Abstraction.LinuxCommand;
 using LunaticPanel.Core.Utils.Abstraction.Logging;
-using LunaticPanel.Core.Utils.Abstraction.Plugin.Location;
-using LunaticPanel.Core.Utils.Abstraction.SafeFileWriter;
+using LunaticPanel.Core.Utils.Abstraction.IO;
 using System.Formats.Tar;
 using System.IO.Compression;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using LunaticPanel.Core.Abstraction.Plugin;
 
 namespace GameHost.Games.Lib.Installation.Services;
 
@@ -17,7 +17,7 @@ internal class DistroDependencyFileService : IDistroDependencyFileService
     private readonly ILinuxCommand _linuxCommand;
     private readonly IPluginUserLocation _pluginUserLocation;
     private readonly ICrazyReport<DistroDependencyFileService> _crazyReport;
-    private readonly ISafeFileWriter _safeFileWriter;
+    private readonly IAtomicFileSystem _safeFileWriter;
     private readonly JsonSerializerOptions _jsonSerializerOptions = new()
     {
         AllowTrailingCommas = true,
@@ -32,7 +32,7 @@ internal class DistroDependencyFileService : IDistroDependencyFileService
     private readonly bool _debug = false;
 #endif
 
-    public DistroDependencyFileService(ILinuxCommand linuxCommand, IPluginLocation pluginLocation, ICrazyReport<DistroDependencyFileService> crazyReport, ISafeFileWriter safeFileWriter)
+    public DistroDependencyFileService(ILinuxCommand linuxCommand, IPluginLocation pluginLocation, ICrazyReport<DistroDependencyFileService> crazyReport, IAtomicFileSystem safeFileWriter)
     {
         _linuxCommand = linuxCommand;
         _pluginUserLocation = pluginLocation;
@@ -79,7 +79,7 @@ internal class DistroDependencyFileService : IDistroDependencyFileService
             VersionCodename = codename,
             VersionId = version
         };
-        _crazyReport.Report("Using Distro {0}", dto);
+        _crazyReport.ReportDataBlock(dto.ToString());
 
         return dto;
     }
@@ -149,11 +149,11 @@ internal class DistroDependencyFileService : IDistroDependencyFileService
             }
 
             string mockDepFile = JsonSerializer.Serialize(dependencyFile, _jsonSerializerOptions);
-            _crazyReport.ReportInfo("Creating Mock Dep File {1}", targetLocation);
-            await _safeFileWriter.WriteThenCopyFileAsync(targetLocation, mockDepFile, ct);
+            _crazyReport.ReportInfo($"Creating Mock Dep File {targetLocation}");
+            await _safeFileWriter.WriteAtomicAsync(targetLocation, mockDepFile, ct);
             if (!File.Exists(targetLocation))
                 throw new DistroDependencyDownloadFailedException("", "", "Failed to fetch distro dependency file or the OS is not supported.");
-            _crazyReport.ReportSuccess("Copied! ({0})", targetLocation);
+            _crazyReport.ReportSuccess("Copied! ({targetLocation})");
         }
 
     }
@@ -161,7 +161,7 @@ internal class DistroDependencyFileService : IDistroDependencyFileService
     private DistroDependencyFileResponse ReadDependencyFile(CancellationToken ct = default)
     {
         string targetLocation = _pluginUserLocation.GetUserDownloadFor(BaseInfo.PLUGIN_MODULE_NAME, BaseInfo.DISTRO_DEP_FILENAME);
-        _crazyReport.ReportInfo("Reading Distro Dependency File {0}", targetLocation);
+        _crazyReport.ReportInfo($"Reading Distro Dependency File {targetLocation}");
 
         string json = File.ReadAllText(targetLocation);
         try

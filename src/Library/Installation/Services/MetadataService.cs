@@ -2,8 +2,9 @@
 using GameHost.Games.Lib.Installation.Payloads.Responses;
 using GameHost.Games.Lib.Installation.Payloads.Responses.GameInfo;
 using GameHost.Games.Lib.Installation.Exceptions;
-using LunaticPanel.Core.Utils.Abstraction.Plugin.Location;
+using LunaticPanel.Core.Abstraction.Plugin;
 using System.Text.Json;
+using LunaticPanel.Core.Abstraction.Extensions;
 
 namespace GameHost.Games.Lib.Installation.Services;
 
@@ -28,7 +29,7 @@ internal class MetadataService : IMetadataService
         try
         {
             string json = File.ReadAllText(manifestFile);
-            var value = JsonSerializer.Deserialize<ManifestResponse>(json, BaseInfo.jsonSerializerOptions);
+            var value = JsonSerializer.Deserialize<ManifestResponse>(json, JsonCommonExt.Options);
             if (value == default)
                 throw new FailedToReadManifestException();
             return value;
@@ -48,7 +49,7 @@ internal class MetadataService : IMetadataService
         try
         {
             string json = File.ReadAllText(gameInfoFile);
-            var value = JsonSerializer.Deserialize<GameInfoResponse>(json, BaseInfo.jsonSerializerOptions);
+            var value = JsonSerializer.Deserialize<GameInfoResponse>(json, JsonCommonExt.Options);
             if (value == default)
                 throw new FailedToReadGameInfoException();
             return value;

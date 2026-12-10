@@ -5,7 +5,7 @@ using GameHost.Games.Lib.LinuxGameServerManager;
 using GameHost.Games.ProjectZomboid.Console.Extensions;
 using LinuxGameServerManager.Extension;
 using LunaticPanel.Core.Utils.Abstraction.LinuxCommand;
-using LunaticPanel.Core.Utils.Abstraction.SafeFileWriter;
+using LunaticPanel.Core.Utils.Abstraction.IO;
 
 namespace GameHost.Games.ProjectZomboid.Console.Services;
 
@@ -15,11 +15,11 @@ internal class ServerControlService : IServerControl
     private readonly IStartParamsHelper _startParamsHelper;
     private readonly IServerModControl _serverModControl;
     private readonly ILinuxCommand _linuxCommand;
-    private readonly ISafeFileWriter _safeFileWriter;
+    private readonly IAtomicFileSystem _safeFileWriter;
 
     public ServerControlService(ILinuxGameServerManagerService linuxGameServerManagerService,
         IStartParamsHelper startParamsHelper,
-        IServerModControl serverModControl, ILinuxCommand linuxCommand, ISafeFileWriter safeFileWriter)
+        IServerModControl serverModControl, ILinuxCommand linuxCommand, IAtomicFileSystem safeFileWriter)
     {
         _linuxGameServerManagerService = linuxGameServerManagerService;
         _startParamsHelper = startParamsHelper;

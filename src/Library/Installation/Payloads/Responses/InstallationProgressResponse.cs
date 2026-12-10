@@ -7,4 +7,5 @@ public sealed record InstallationProgressResponse
     public string CurrentStep { get; set; } = default!;
     public string Id { get; set; } = default!;
     public string DisplayName { get; set; } = default!;
+
 }

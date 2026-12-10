@@ -2,9 +2,12 @@
 using GameHost.Games.Lib.Installation.Extensions;
 using GameHost.Games.Lib.Installation.Payloads.Responses;
 using GameHost.Keys.Features;
+using LunaticPanel.Core.Abstraction.Extensions;
+using LunaticPanel.Core.Abstraction.Plugin;
+using LunaticPanel.Core.Utils.Abstraction.IO;
 using LunaticPanel.Core.Utils.Abstraction.LinuxCommand;
-using LunaticPanel.Core.Utils.Abstraction.Plugin.Location;
-using LunaticPanel.Core.Utils.Abstraction.SafeFileWriter;
+using LunaticPanel.Core.Abstraction.Plugin;
+using LunaticPanel.Core.Utils.Abstraction.IO;
 using System.Text.Json;
 
 namespace GameHost.Games.Lib.Installation.Services.Engine;
@@ -12,14 +15,14 @@ namespace GameHost.Games.Lib.Installation.Services.Engine;
 internal sealed class EngineInitializerService : IEngineInitializerService
 {
     private readonly ILinuxCommand _linuxCommand;
-    private readonly ISafeFileWriter _safeFileWriter;
+    private readonly IAtomicFileSystem _atomicFileSystem;
     private readonly IPluginSystemLocation _pluginSystemLocation;
     private readonly IMetadataService _metadataService;
 
-    public EngineInitializerService(ILinuxCommand linuxCommand, ISafeFileWriter safeFileWriter, IPluginLocation pluginLocation, IMetadataService metadataService)
+    public EngineInitializerService(ILinuxCommand linuxCommand, IAtomicFileSystem atomicFileSystem, IPluginLocation pluginLocation, IMetadataService metadataService)
     {
         _linuxCommand = linuxCommand;
-        _safeFileWriter = safeFileWriter;
+        _atomicFileSystem = atomicFileSystem;
         _pluginSystemLocation = pluginLocation;
         _metadataService = metadataService;
     }
@@ -33,8 +36,8 @@ internal sealed class EngineInitializerService : IEngineInitializerService
             DisplayName = manifest.DisplayName,
             Id = manifest.Id
         };
-        var identityContentJson = JsonSerializer.Serialize(identityContent, BaseInfo.jsonSerializerOptions);
-        await _safeFileWriter.WriteThenCopyFileAsync(identityFile, identityContentJson, ct);
+        var identityContentJson = JsonSerializer.Serialize(identityContent, JsonCommonExt.Options);
+        await _atomicFileSystem.WriteAtomicAsync(identityFile, identityContentJson, ct);
         var ensurePermissionSet = await _linuxCommand
             .BuildCommand($"[ $(stat -c %u /home/{BaseInfo.USERNAME}) -eq $(id -u {BaseInfo.USERNAME}) ]")
             .AndCommand($"[ $(stat -c %g /home/lgsm) -eq $(id -g {BaseInfo.USERNAME}) ] ")
@@ -51,7 +54,8 @@ internal sealed class EngineInitializerService : IEngineInitializerService
                 throw new CreateUsernameFailedException(resultUsercreate.StandardError);
         }
         var resultDepInstall = await _linuxCommand
-        .BuildCommand($"apt-get install -y {string.Join(' ', BaseInfo.dependencies)}")
+        .BuildCommand($"dpkg --add-architecture i386")
+        .AndCommand($"apt-get install -y {string.Join(' ', BaseInfo.SystemDependencies)}")
         .ExecAsync();
         if (resultDepInstall.Failed)
             throw new InstallDependenciesFailedException(resultDepInstall.StandardError);

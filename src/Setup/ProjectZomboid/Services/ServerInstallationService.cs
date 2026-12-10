@@ -1,7 +1,7 @@
 ﻿using GameHost.Games.Lib.Installation;
 using GameHost.Games.Lib.Installation.Payloads.Responses;
 using GameHost.Games.Lib.LinuxGameServerManager;
-using LunaticPanel.Core.Utils.Abstraction.Plugin.Location;
+using LunaticPanel.Core.Abstraction.Plugin;
 
 namespace GameHost.Games.ProjectZomboid.Console.Services;
 

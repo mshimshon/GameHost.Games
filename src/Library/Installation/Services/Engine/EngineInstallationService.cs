@@ -1,23 +1,24 @@
 ﻿using GameHost.Keys.Features;
 using GameHost.Games.Lib.Installation.Payloads.Responses;
 using GameHost.Games.Lib.Installation.Exceptions;
-using LunaticPanel.Core.Utils.Abstraction.Plugin.Location;
-using LunaticPanel.Core.Utils.Abstraction.SafeFileWriter;
+using LunaticPanel.Core.Abstraction.Plugin;
+using LunaticPanel.Core.Utils.Abstraction.IO;
 using System.Text.Json;
+using LunaticPanel.Core.Abstraction.Extensions;
 
 namespace GameHost.Games.Lib.Installation.Services.Engine;
 
 internal class EngineInstallationService : IEngineInstallation
 {
     private readonly IServerInstallation _serverInstallation;
-    private readonly ISafeFileWriter _safeFileWriter;
+    private readonly IAtomicFileSystem _safeFileWriter;
     private readonly IPluginSystemLocation _pluginSystemLocation;
     private readonly IEngineInitializerService _engineInitializerService;
     private readonly IMetadataService _metadataService;
     private readonly string _installProgressFile;
 
     public EngineInstallationService(IServerInstallation serverInstallation,
-        ISafeFileWriter safeFileWriter,
+        IAtomicFileSystem safeFileWriter,
         IPluginLocation pluginLocation,
         IEngineInitializerService engineInitializerService,
         IMetadataService metadataService)
@@ -33,15 +34,15 @@ internal class EngineInstallationService : IEngineInstallation
 
     private async Task WriteProgressFile(InstallationProgressResponse next, CancellationToken ct = default)
     {
-        string toWriteJson = JsonSerializer.Serialize(next, BaseInfo.jsonSerializerOptions);
+        string toWriteJson = JsonSerializer.Serialize(next, JsonCommonExt.Options);
         if (ct.IsCancellationRequested) return;
-        await _safeFileWriter.WriteThenCopyFileAsync(_installProgressFile, toWriteJson);
+        await _safeFileWriter.WriteAtomicAsync(_installProgressFile, toWriteJson);
     }
 
 
     public async Task InstallAsync(Func<string, CancellationToken, Task> updateProgressStatus, CancellationToken ct = default)
     {
-        object _lock = new();
+        Lock _lock = new();
         string installStateFile = _pluginSystemLocation.GetConfigFor(LinuxGameServerKeys.MODULE_NAME, LinuxGameServerKeys.SERVER_INSTALL_STATE_FILE);
         if (File.Exists(installStateFile))
             throw new ServerAlreadyInstalledException();
@@ -79,7 +80,7 @@ internal class EngineInstallationService : IEngineInstallation
         };
         try
         {
-            string json = JsonSerializer.Serialize(progress, BaseInfo.jsonSerializerOptions);
+            string json = JsonSerializer.Serialize(progress, JsonCommonExt.Options);
             await _serverInstallation.InstallAsync(async (status, token) =>
             {
                 lock (_lock)
@@ -99,8 +100,8 @@ internal class EngineInstallationService : IEngineInstallation
                 Id = manifest.Id,
                 InstallDate = DateTime.UtcNow
             };
-            string installStateJson = JsonSerializer.Serialize(installState, BaseInfo.jsonSerializerOptions);
-            await _safeFileWriter.WriteThenCopyFileAsync(installStateFile, installStateJson);
+            string installStateJson = JsonSerializer.Serialize(installState, JsonCommonExt.Options);
+            await _safeFileWriter.WriteAtomicAsync(installStateFile, installStateJson);
             File.Delete(_installProgressFile);
             await PostInstallAsync();
 
@@ -114,8 +115,8 @@ internal class EngineInstallationService : IEngineInstallation
                 IsInstalling = false,
                 FailureReason = "Failed to install the game server check log." // TODO: LOCALIZe
             };
-            string json = JsonSerializer.Serialize(progress, BaseInfo.jsonSerializerOptions);
-            await _safeFileWriter.WriteThenCopyFileAsync(_installProgressFile, json);
+            string json = JsonSerializer.Serialize(progress, JsonCommonExt.Options);
+            await _safeFileWriter.WriteAtomicAsync(_installProgressFile, json);
 
             throw;
         }

@@ -1,5 +1,5 @@
 ﻿using LunaticPanel.Core.Utils.Abstraction.LinuxCommand;
-using LunaticPanel.Core.Utils.Abstraction.SafeFileWriter;
+using LunaticPanel.Core.Utils.Abstraction.IO;
 using System.Text.RegularExpressions;
 
 namespace GameHost.Games.ProjectZomboid.Console.Extensions;
@@ -7,7 +7,7 @@ namespace GameHost.Games.ProjectZomboid.Console.Extensions;
 internal static class LinuxCommandExt
 {
     public const string REGEX_IGNORE_COMMENTS = @"^([^\s#][^#=]*=([^#\r\n]*)?)";
-    public static async Task WriteIntoConfigFile(this ILinuxCommand linuxCommand, Dictionary<string, string> keyContent, string file, ISafeFileWriter safeFileWriter, CancellationToken ct = default)
+    public static async Task WriteIntoConfigFile(this ILinuxCommand linuxCommand, Dictionary<string, string> keyContent, string file, IAtomicFileSystem safeFileWriter, CancellationToken ct = default)
     {
         List<string> found = new();
         await safeFileWriter.FindLineFor(file, (line) =>
@@ -36,7 +36,7 @@ internal static class LinuxCommandExt
 
     }
 
-    private static async Task FindLineFor(this ISafeFileWriter safeFileWriter, string file, Func<string, string?> lineProcess, Func<string[]> finishing, CancellationToken ct = default)
+    private static async Task FindLineFor(this IAtomicFileSystem safeFileWriter, string file, Func<string, string?> lineProcess, Func<string[]> finishing, CancellationToken ct = default)
     {
         string[] lines = await File.ReadAllLinesAsync(file, ct);
         for (var i = 0; i < lines.Length; i++)
@@ -53,7 +53,7 @@ internal static class LinuxCommandExt
         var resultToWrite = lines.Where(p => p != string.Empty).ToList();
         resultToWrite.AddRange(finishing());
         string content = string.Join('\n', resultToWrite);
-        await safeFileWriter.WriteThenCopyFileAsync(file, content + "\n", ct, $"{BaseInfo.USERNAME}:{BaseInfo.USERNAME}", "640");
+        await safeFileWriter.WriteAtomicAsync(file, content + "\n", ct, $"{BaseInfo.USERNAME}:{BaseInfo.USERNAME}", "640");
 
     }
 }

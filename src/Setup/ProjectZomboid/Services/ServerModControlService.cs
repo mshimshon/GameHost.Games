@@ -4,7 +4,7 @@ using GameHost.Games.Lib.Installation.Payloads.Responses.Mods;
 using GameHost.Games.ProjectZomboid.Console.Extensions;
 using LunaticPanel.Core.Utils.Abstraction.LinuxCommand;
 using LunaticPanel.Core.Utils.Abstraction.Logging;
-using LunaticPanel.Core.Utils.Abstraction.SafeFileWriter;
+using LunaticPanel.Core.Utils.Abstraction.IO;
 
 namespace GameHost.Games.ProjectZomboid.Console.Services;
 
@@ -13,12 +13,12 @@ internal class ServerModControlService : IServerModControl
     private readonly IModHelperService _modHelperService;
     private readonly IStartParamsHelper _startParamsHelper;
     private readonly ILinuxCommand _linuxCommand;
-    private readonly ISafeFileWriter _safeFileWriter;
+    private readonly IAtomicFileSystem _safeFileWriter;
     private readonly ICrazyReport<ServerModControlService> _crazyReport;
 
     public ServerModControlService(
         IModHelperService modHelperService,
-        IStartParamsHelper startParamsHelper, ILinuxCommand linuxCommand, ISafeFileWriter safeFileWriter,
+        IStartParamsHelper startParamsHelper, ILinuxCommand linuxCommand, IAtomicFileSystem safeFileWriter,
         ICrazyReport<ServerModControlService> crazyReport
         )
     {
@@ -46,7 +46,7 @@ internal class ServerModControlService : IServerModControl
         var configFileTarget = await _startParamsHelper.GetStartupValueFor(BaseInfo.SERVERNAME_KEY, ct);
         if (configFileTarget == default) return;
         string configFilePath = string.Format(BaseInfo.CONFIG_FILE_PATH, configFileTarget);
-        _crazyReport.Report("Game Config file is {0}", configFilePath);
+        _crazyReport.Report("Game Config file is {configFilePath}");
 
         bool configDoesNotExist = !File.Exists(configFilePath);
         if (configDoesNotExist) return;
@@ -54,7 +54,7 @@ internal class ServerModControlService : IServerModControl
         {
             ModListResponse? currentModList = await _modHelperService.GetActiveAsync(ct);
             if (currentModList == default) throw new Exception();
-            _crazyReport.Report("Current Modlist is {0}", currentModList);
+            _crazyReport.Report($"Current Modlist is {currentModList}");
             bool missingPart1 = !currentModList.Mods.ContainsKey("Part_1");
             bool missingPart2 = !currentModList.Mods.ContainsKey("Part_2");
             if (missingPart1 || missingPart2) throw new Exception();
@@ -65,8 +65,8 @@ internal class ServerModControlService : IServerModControl
 
             string workshopItemsLine = string.Join(';', workshopItems);
             string modItemsLine = string.Join(';', modItems);
-            _crazyReport.Report("workshopItems={0}", workshopItemsLine);
-            _crazyReport.Report("modItems={0}", modItemsLine);
+            _crazyReport.Report("workshopItems={workshopItemsLine}");
+            _crazyReport.Report("modItems={modItemsLine}");
             await _linuxCommand.WriteIntoConfigFile(new()
             {
                 { BaseInfo.PZ_CONFIG_WORKSHOP, workshopItemsLine },
