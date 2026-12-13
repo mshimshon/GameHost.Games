@@ -10,6 +10,9 @@
   <Folder Name="/Games/Setup/Project Zomboid/">
     <Project Path="Setup/ProjectZomboid/ProjectZomboid.csproj" />
   </Folder>
+  <Folder Name="/Library/">
+    <Project Path="Library/Common/Common.csproj" />
+  </Folder>
 
   <Folder Name="/Solution Items/">
     <File Path="../README.md" />

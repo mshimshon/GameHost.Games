@@ -2,6 +2,51 @@
     "version": "2.0.0",
     "tasks": [
         {
+            "label": "Clean Solution",
+            "type": "shell",
+            "command": "dotnet",
+            "args": [
+                "clean",
+                "${workspaceFolder}/src/GameHost.Games.slnx",
+            ],
+            "problemMatcher": []
+        },
+        {
+            "label": "Build Solution",
+            "type": "shell",
+            "command": "dotnet",
+            "args": [
+                "build",
+                "${workspaceFolder}/src/GameHost.Games.slnx",
+            ],
+            "problemMatcher": []
+        },
+        {
+            "label": "Publish Solution",
+            "type": "shell",
+            "command": "dotnet", // dotnet publish "C:\Users\Administrator\source\repos\GameHost\src\GameHost\GameHost.csproj" -c Debug -r linux-x64 -o "C:\Users\Administrator\source\repos\GameHost\.bin\publish" /p:Optimize=false /p:Configuration=Debug /p:DebugType=portable /p:CopyOutputSymbolsToPublishDirectory=true /p:InformationalVersion="1.0.0-preview.2" /p:Version="1.0.0-preview.2" /p:FileVersion=1.0.0 /p:AssemblyVersion=1.0.0
+            "args": [
+                "publish",
+                "${workspaceFolder}/src/GameHost.Games.slnx",
+                "-c",
+                "Debug",
+                "-r",
+                "linux-x64",
+                "-o",
+                "${workspaceFolder}/.bin/publish",
+                "--self-contained",
+                "false",
+                "/p:Optimize=false",
+                "/p:DebugType=portable",
+                "/p:CopyOutputSymbolsToPublishDirectory=true",
+                "/p:InformationalVersion=1.0.0",
+                "/p:Version=1.0.0",
+                "/p:FileVersion=1.0.0",
+                "/p:AssemblyVersion=1.0.0"
+            ],
+            "problemMatcher": []
+        },
+        {
             "label": "Act Workflow Preview Build",
             "command": "act",
             "type": "shell",

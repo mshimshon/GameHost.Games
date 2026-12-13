@@ -1,8 +1,12 @@
 {
+    "dotnet.backgroundAnalysis.analyzerDiagnosticsScope": "fullSolution",
+    "dotnet.backgroundAnalysis.compilerDiagnosticsScope": "fullSolution",
+    "dotnet.automaticallyUpdateNamespacesOnFileMove": true,
     "git.showActionButton": {
         "commit": true,
         "publish": false,
         "sync": false,
     },
+    "folderTemplates.templateFolderPath": ".github/patterns",
     "dotnet.defaultSolution": "src/GameHost.Games.slnx"
 }

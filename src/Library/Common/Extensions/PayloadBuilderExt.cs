@@ -1,7 +1,8 @@
 ﻿using System.Text.Json;
+using GameHost.Games.Lib.Common.Extensions;
 using LunaticPanel.Core.Abstraction.Extensions;
 
-namespace GameHost.Games.Lib.Installation.Extensions;
+namespace GameHost.Games.Lib.Common.Extensions;
 
 public static class PayloadBuilderExt
 {

@@ -1,7 +1,7 @@
 ﻿using GameHost.Games.Lib.Installation.Services.Engine;
 using Microsoft.Extensions.DependencyInjection;
 using System.CommandLine;
-using static GameHost.Games.Lib.Installation.Extensions.CommandLineExt;
+using static GameHost.Games.Lib.Common.Extensions.CommandLineExt;
 namespace GameHost.Games.Lib.Installation.Extensions;
 
 internal static class ModCommandHandlerExt

@@ -5,6 +5,7 @@ using GameHost.Games.Lib.Installation.Exceptions;
 using LunaticPanel.Core.Abstraction.Plugin;
 using System.Text.Json;
 using LunaticPanel.Core.Abstraction.Extensions;
+using LunaticPanel.Core.Utils.Abstraction.Logging;
 
 namespace GameHost.Games.Lib.Installation.Services;
 
@@ -23,8 +24,10 @@ internal class MetadataService : IMetadataService
     }
     private ManifestResponse LoadManifest()
     {
-        string manifestFile = _pluginUserLocation.
-            GetUserBashFor(LinuxGameServerKeys.MODULE_NAME, [BaseInfo.SERVER_CONTROL, BaseInfo.SERVER_CONTROL_CONFIG], BaseInfo.MANIFEST_FILENAME);
+        // string manifestFile = _pluginUserLocation.
+        //     GetUserBashFor(LinuxGameServerKeys.MODULE_NAME, [BaseInfo.SERVER_CONTROL, BaseInfo.SERVER_CONTROL_CONFIG], BaseInfo.MANIFEST_FILENAME);
+        string manifestFile = Pathf.Combine(Environment.CurrentDirectory, "config", "manifest.json");
+        CrazyReportConsole.ReportHighlight($"{manifestFile}");
         if (!File.Exists(manifestFile)) throw new ManifestNotFoundException();
         try
         {
@@ -43,8 +46,9 @@ internal class MetadataService : IMetadataService
 
     private GameInfoResponse LoadGameInformation()
     {
-        string gameInfoFile = _pluginUserLocation.
-            GetUserBashFor(LinuxGameServerKeys.MODULE_NAME, [BaseInfo.SERVER_CONTROL, BaseInfo.SERVER_CONTROL_CONFIG], BaseInfo.GAME_INFO_FILENAME);
+        // string gameInfoFile = _pluginUserLocation.
+        //     GetUserBashFor(LinuxGameServerKeys.MODULE_NAME, [BaseInfo.SERVER_CONTROL, BaseInfo.SERVER_CONTROL_CONFIG], BaseInfo.GAME_INFO_FILENAME);
+        string gameInfoFile = Pathf.Combine(Environment.CurrentDirectory, "config", "game_info.json");
         if (!File.Exists(gameInfoFile)) throw new GameInfoNotFoundException();
         try
         {

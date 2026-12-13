@@ -114,7 +114,7 @@ internal class ServerInstallService : IServerInstallService
                 .AutoCleanConsoleStream()
                 .ReadConsoleOutput((line) => FilterKeyProgressReport(line, updateProgressStatus, ct))
                 .AsUser(BaseInfo.USERNAME)
-            .SetCrazyReport(_crazyReport)
+                .SetCrazyReport(_crazyReport)
                 .ExecAsync(ct);
 
         var scanResult = ScanConsoleForIssues(result.RawStandardOutput.ToArray(), ProblemType.MissingDependency, ProblemType.CritialFailure);

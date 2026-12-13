@@ -1,13 +1,13 @@
 ﻿using LunaticPanel.Core.Utils.Abstraction.LinuxCommand;
 
-namespace GameHost.Games.Lib.Installation.Extensions;
+namespace GameHost.Games.Lib.Common.Extensions;
 
-internal static class HelperCommandExt
+public static class HelperCommandExt
 {
-    public static LinuxCommandBuilderContext CheckUsernameExistCommand(this ILinuxCommand linuxCommand)
+    public static LinuxCommandBuilderContext CheckUsernameExistCommand(this ILinuxCommand linuxCommand, string username)
     {
         LinuxCommandBuilderContext? result = linuxCommand
-            .BuildCommand($"id -u {BaseInfo.USERNAME} >/dev/null")
+            .BuildCommand($"id -u {username} >/dev/null")
             .AndPrintPayload(bool.TrueString)
             .OrPrintPayload(bool.FalseString);
         return result;

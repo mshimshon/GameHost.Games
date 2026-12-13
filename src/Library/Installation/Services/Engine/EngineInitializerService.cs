@@ -1,14 +1,12 @@
 ﻿using GameHost.Games.Lib.Installation.Exceptions;
-using GameHost.Games.Lib.Installation.Extensions;
 using GameHost.Games.Lib.Installation.Payloads.Responses;
 using GameHost.Keys.Features;
 using LunaticPanel.Core.Abstraction.Extensions;
 using LunaticPanel.Core.Abstraction.Plugin;
 using LunaticPanel.Core.Utils.Abstraction.IO;
 using LunaticPanel.Core.Utils.Abstraction.LinuxCommand;
-using LunaticPanel.Core.Abstraction.Plugin;
-using LunaticPanel.Core.Utils.Abstraction.IO;
 using System.Text.Json;
+using GameHost.Games.Lib.Common.Extensions;
 
 namespace GameHost.Games.Lib.Installation.Services.Engine;
 
@@ -38,21 +36,22 @@ internal sealed class EngineInitializerService : IEngineInitializerService
         };
         var identityContentJson = JsonSerializer.Serialize(identityContent, JsonCommonExt.Options);
         await _atomicFileSystem.WriteAtomicAsync(identityFile, identityContentJson, ct);
-        var ensurePermissionSet = await _linuxCommand
-            .BuildCommand($"[ $(stat -c %u /home/{BaseInfo.USERNAME}) -eq $(id -u {BaseInfo.USERNAME}) ]")
-            .AndCommand($"[ $(stat -c %g /home/lgsm) -eq $(id -g {BaseInfo.USERNAME}) ] ")
-            .OrCommand($"chown -R {BaseInfo.USERNAME}:{BaseInfo.USERNAME} /home/{BaseInfo.USERNAME}")
-            .ExecAsync();
-        if (ensurePermissionSet.Failed) throw new PermissionSetFailedException();
-        bool isUsernameCreated = await _linuxCommand.CheckUsernameExistCommand().ExecPayloadAsync<bool>(ct);
+
+        bool isUsernameCreated = await _linuxCommand.CheckUsernameExistCommand(BaseInfo.USERNAME).ExecPayloadAsync<bool>(ct);
         if (!isUsernameCreated)
         {
             var resultUsercreate = await _linuxCommand
-            .BuildCommand($"adduser --home --system --shell /usr/sbin/nologin {BaseInfo.USERNAME} ")
+            .BuildCommand($"adduser --home /home/{BaseInfo.USERNAME} --system --shell /usr/sbin/nologin {BaseInfo.USERNAME} ")
             .ExecAsync();
             if (resultUsercreate.Failed)
                 throw new CreateUsernameFailedException(resultUsercreate.StandardError);
         }
+        var ensurePermissionSet = await _linuxCommand
+            .BuildCommand($"[ $(stat -c %u /home/{BaseInfo.USERNAME}) -eq $(id -u {BaseInfo.USERNAME}) ]")
+            .AndCommand($"[ $(stat -c %g /home/{BaseInfo.USERNAME}) -eq $(id -g {BaseInfo.USERNAME}) ] ")
+            .OrCommand($"chown -R {BaseInfo.USERNAME}:{BaseInfo.USERNAME} /home/{BaseInfo.USERNAME}")
+            .ExecAsync();
+        if (ensurePermissionSet.Failed) throw new PermissionSetFailedException();
         var resultDepInstall = await _linuxCommand
         .BuildCommand($"dpkg --add-architecture i386")
         .AndCommand($"apt-get install -y {string.Join(' ', BaseInfo.SystemDependencies)}")

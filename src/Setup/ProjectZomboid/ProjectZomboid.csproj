@@ -15,9 +15,9 @@
 	</PropertyGroup>
 
 	<ItemGroup>
-		<PackageReference Include="GameHost.Keys" />
-		<PackageReference Include="LunaticPanel.Core"  />
-	  <PackageReference Include="Microsoft.Extensions.DependencyInjection"/>
+    	<PackageVersion Include="GameHost.Keys" Version="*" />
+	    <PackageReference  Include="LunaticPanel.Core" Version="0.7.*-*" />
+    	<PackageVersion Include="Microsoft.Extensions.DependencyInjection" Version="10.*"  />
 	</ItemGroup>
 
 	<ItemGroup>

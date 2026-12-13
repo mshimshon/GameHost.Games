@@ -1,4 +1,5 @@
-﻿using GameHost.Games.Lib.Installation.Extensions;
+﻿using GameHost.Games.Lib.Common.Extensions;
+using GameHost.Games.Lib.Installation.Extensions;
 using LunaticPanel.Core.Utils.Abstraction.LinuxCommand;
 using Microsoft.Extensions.DependencyInjection;
 using System.CommandLine;
@@ -12,9 +13,7 @@ public static class RuntimeExt
     private static async Task<bool> HasPreRequisite(this IServiceProvider sp, CancellationToken ct)
     {
         var commandService = sp.GetRequiredService<ILinuxCommand>();
-
-        bool pass = true;
-        pass = await commandService.CheckUsernameExistCommand().ExecPayloadAsync<bool>(ct);
+        var pass = await commandService.CheckUsernameExistCommand(BaseInfo.USERNAME).ExecPayloadAsync<bool>(ct);
         if (!pass) return false;
         pass = await commandService.CheckDependencyCommand(BaseInfo.SystemDependencies).ExecPayloadAsync<bool>(ct);
         if (!pass) return false;
@@ -24,7 +23,7 @@ public static class RuntimeExt
     /// <summary>
     /// This need to be runing first before any subsequent logic
     /// </summary>
-    internal static async Task RunStartupCommandAsync(this IServiceProvider services, CancellationToken ct, params string[] args)
+    internal static async Task RunStartupCommandAsync(this IServiceProvider services, CancellationToken ct, params Command[] extra)
     {
         /*
          We were checking --details for mods which didn't work for the panel then getting ready
@@ -33,6 +32,8 @@ public static class RuntimeExt
         // id -u username >/dev/null 2>&1 && echo true || echo false
         bool prerequisite = await services.HasPreRequisite(ct);
         var rootCommand = new RootCommand("Game Server Installation CLI");
+
+
         var modCommand = new Command("mod", "All commands related to mods support.")
         .AddOption<bool>("check", "c", "Check if the game server is supporting mods.")
         .AddOption<bool>("details", "dt", "Get the details about mods.")
@@ -52,15 +53,17 @@ public static class RuntimeExt
             .AddOption<bool>("restart", "r", "Restart the server.")
             .AddOption<bool>("status", "s", "Status the server.")
             .SetServerAction(services);
+
         var initCommand = new Command("initialize", "Command to install and setup all prerequisite for the installation of new game server.")
-.SetInitializingAction(services);
+            .SetInitializingAction(services);
         rootCommand.WithSubCommand(modCommand)
             .WithSubCommand(setupCommand)
             .WithSubCommand(serverCommand)
             .WithSubCommand(initCommand);
+        foreach (var item in extra)
+            rootCommand.WithSubCommand(item);
 
-
-        var cmdParsed = rootCommand.Parse(args);
+        var cmdParsed = rootCommand.Parse(Environment.GetCommandLineArgs());
 
         if (cmdParsed.Errors.Count > 0)
         {
