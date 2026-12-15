@@ -1,6 +1,8 @@
-﻿using LunaticPanel.Core.Abstraction.Extensions;
+﻿using GameHost.Games.Lib.Common.Extensions;
+using LunaticPanel.Core.Abstraction.Extensions;
 using LunaticPanel.Core.Abstraction.Plugin;
 using LunaticPanel.Core.Utils.Abstraction.LinuxCommand;
+using System.Diagnostics;
 
 namespace GameHost.Games.Lib.Steam.Engine;
 
@@ -36,11 +38,18 @@ internal class SteamInstallation : ISteamInstallation
         await DownloadSteamAsync(ct);
         await ArchiveUtilityExt.ExtractTo(_downloadTarget, _installTarget, ArchiveType.TarGz);
         await _linuxCommand
-        .BuildCommand($"{_steamBin} +quit")
-        .OrCommand("[ $? -eq 7 ]") // first run the self updater can return exit 7.
-        .SetWorkingDir(_installTarget)
-        .AsUser(SteamInfo.USERNAME)
-        .ExecAsync(ct);
+            .BuildCommand($" chown -R {SteamInfo.USERNAME} {_installTarget}")
+            .AndCommand($"chmod -R ug+rwX {_installTarget}")
+            .ExitCodeFailsWithCoded("SetOwnershipFailed", "Failed to set ownership of the steam folder.")
+            .ExecAsync(ct);
+
+        await _linuxCommand
+            .BuildCommand($"{_steamBin} +quit")
+            .OrCommand("[ $? -eq 7 ]") // first run the self updater can return exit 7.
+            .SetWorkingDir(_installTarget)
+            .AsUser(SteamInfo.USERNAME)
+            .ExitCodeFailsWithCoded("FailedToInitializeSteamCmd", "Failed to initialize steam cmd.")
+            .ExecAsync(ct);
 
     }
 
@@ -51,6 +60,8 @@ internal class SteamInstallation : ISteamInstallation
             using (Stream downloadStream = await httpClient.GetStreamAsync(_url))
             using (var fileStream = new FileStream(_downloadTarget, FileMode.Create, FileAccess.Write, FileShare.None))
                 await downloadStream.CopyToAsync(fileStream);
+
         }
+
     }
 }

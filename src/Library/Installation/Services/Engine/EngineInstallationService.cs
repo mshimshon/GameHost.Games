@@ -123,7 +123,7 @@ internal class EngineInstallationService : IEngineInstallation
 
     }
     public Task<ServerUpdateResponse?> CheckUpdateAsync(CancellationToken ct = default) => _serverInstallation.CheckUpdateAsync(ct);
-    public Task UpdateAsync(CancellationToken ct = default) => _serverInstallation.UpdateAsync(ct);
+    public Task UpdateAsync(Func<string, CancellationToken, Task> updateProgressStatus, CancellationToken ct = default) => _serverInstallation.UpdateAsync(updateProgressStatus, ct);
     public Task<VersionResponse?> GetVersionAsync(CancellationToken ct = default) => _serverInstallation.GetVersionAsync(ct);
     public async Task InitializeAsync(CancellationToken ct = default)
     {

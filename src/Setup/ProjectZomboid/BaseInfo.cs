@@ -2,6 +2,7 @@
 
 internal static class BaseInfo
 {
+    public const string STEAM_APPID = "380870";
     public const string SERVER_ID = "GameHost.Games.ProjectZomboid.Console";
     public const string SERVER_NAME = "Project Zomboid";
     public const string MODULE = "projectzomboid";

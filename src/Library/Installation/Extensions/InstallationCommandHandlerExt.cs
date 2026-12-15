@@ -18,7 +18,7 @@ internal static class InstallationCommandHandlerExt
             if (parseResult.GetValue<bool>("--install"))
                 success = await ExecuteCommandAsync(async () => await engineInstallService.InstallAsync((_, _) => Task.CompletedTask, ct));
             else if (parseResult.GetValue<bool>("--update"))
-                success = await ExecuteCommandAsync(async () => await engineInstallService.UpdateAsync(ct));
+                success = await ExecuteCommandAsync(async () => await engineInstallService.UpdateAsync((_, _) => Task.CompletedTask, ct));
             else if (parseResult.GetValue<bool>("--version"))
                 success = await ExecuteCommandResultAsync(async () => await engineInstallService.GetVersionAsync(ct));
             else if (parseResult.GetValue<bool>("--check-update"))

@@ -1,5 +1,7 @@
-﻿using GameHost.Games.Lib.Steam.Engine.Exceptions;
+﻿using GameHost.Games.Lib.Common.Extensions;
+using GameHost.Games.Lib.Steam.Engine.Exceptions;
 using GameHost.Games.Lib.Steam.Extensions;
+using LunaticPanel.Core.Abstraction.Exceptions;
 using LunaticPanel.Core.Abstraction.Extensions;
 using LunaticPanel.Core.Abstraction.Plugin;
 using LunaticPanel.Core.Utils.Abstraction.IO;
@@ -14,6 +16,7 @@ internal class SteamCommand : ISteamCommand
 {
     private IPluginSystemLocation _pluginSystemLocation;
     private readonly ILinuxCommand _linuxCommand;
+    private readonly IAtomicFileSystem _atomicFileSystem;
     private IPluginUserLocation _pluginUserLocation;
     private readonly string _persistentCredentialFile;
     private readonly string _installTarget;
@@ -23,26 +26,23 @@ internal class SteamCommand : ISteamCommand
 
     public bool UseMasterVdf => _cachedSystemUsername != default && _cachedSystemConfigVdf != default;
 
-    public SteamCommand(IPluginLocation pluginLocation, ILinuxCommand linuxCommand)
+    public SteamCommand(IPluginLocation pluginLocation, ILinuxCommand linuxCommand, IAtomicFileSystem atomicFileSystem)
     {
         _pluginSystemLocation = pluginLocation;
         _linuxCommand = linuxCommand;
+        _atomicFileSystem = atomicFileSystem;
         _pluginUserLocation = pluginLocation;
-        _persistentCredentialFile = Pathf.CombineReadyFile(_pluginSystemLocation.GetConfigBase("steam"), "login.cred");
+        _persistentCredentialFile = Pathf.CombineReadyFile(_pluginSystemLocation.GetConfigBase("steam"), "steam_user.txt");
         _installTarget = Pathf.Combine(_pluginUserLocation.GetUserBashBase("steam", SteamInfo.USERNAME));
         _steamBin = Pathf.Combine(_installTarget, "steamcmd.sh");
         _cachedSystemUsername = Environment.GetEnvironmentVariable("GMH_STEAM_SYSTEM_USER");
         _cachedSystemConfigVdf = Environment.GetEnvironmentVariable("GMH_STEAM_SYSTEM_MASTER_VDF");
     }
 
-    internal async Task UpdateCredentialFileAsync(string username, string password, CancellationToken ct = default)
+    internal async Task UpdateCredentialFileAsync(string username, CancellationToken ct = default)
     {
-        await _linuxCommand
-        .BuildCommand($"[ -e {_persistentCredentialFile} ]")
-        .OrCommand($"touch {_persistentCredentialFile}")
-        .ExecAsync(ct);
-        await _linuxCommand.BuildCommand($"chown root:root {_persistentCredentialFile}").ExecAsync(ct);
-        await _linuxCommand.BuildCommand($"chmod 0600 {_persistentCredentialFile}").ExecAsync(ct);
+        var user64 = Encoding.UTF8.GetBytes(username);
+        await _atomicFileSystem.WriteAtomicAsync(_persistentCredentialFile, Convert.ToBase64String(user64), ct, "root:root", "0600");
     }
     internal async Task<CredentialModel> ReadCachedCredentialAsync(CancellationToken ct = default)
     {
@@ -60,25 +60,17 @@ internal class SteamCommand : ISteamCommand
 
         if (!File.Exists(_persistentCredentialFile))
             throw new NoCachedCredentialsException();
-        string content = await _linuxCommand
-        .BuildCommand($"systemd-creds decrypt {_persistentCredentialFile} -")
-        .PatchInStdOutAsPayload()
-        .ExecOutputAsync<string>(ct);
+        string content = await File.ReadAllTextAsync(_persistentCredentialFile, ct);
         content = content.ClearNewLines();
         if (string.IsNullOrEmpty(content))
             throw new NoCachedCredentialsException();
 
         try
         {
-            string encodeUsername = content.Split(';')[0];
-            string encodedPassword = content.Split(';')[1];
-            byte[] decodedUsernameBytes = Convert.FromBase64String(encodeUsername);
+            byte[] decodedUsernameBytes = Convert.FromBase64String(content);
             string username = Encoding.UTF8.GetString(decodedUsernameBytes);
-            byte[] decodedPasswordBytes = Convert.FromBase64String(encodedPassword);
-            string password = Encoding.UTF8.GetString(decodedPasswordBytes);
             return new()
             {
-                Password = password,
                 Username = username
             };
         }
@@ -102,7 +94,7 @@ internal class SteamCommand : ISteamCommand
         }
     }
 
-    public async Task DownloadWorkshopItemAsync(string appid, string workshopId, CancellationToken ct = default)
+    public async Task DownloadWorkshopItemAsync(string appid, string workshopId, Func<string, CancellationToken, Task> progressStatus, CancellationToken ct = default)
     {
         var result = await _linuxCommand
              .BuildCommand($"{_steamBin} +workshop_download_item {appid} {workshopId} +quit")
@@ -110,8 +102,7 @@ internal class SteamCommand : ISteamCommand
              .AutoCleanConsoleStream()
              .ExecAsync(ct);
     }
-    public Task GetLicenseAppAsync(string appid, CancellationToken ct = default) => throw new NotImplementedException();
-    public async Task InstallAppAsync(string appid, bool validate, bool anonymous, CancellationToken ct = default)
+    public async Task InstallAppAsync(string appid, bool validate, bool anonymous, Func<string, CancellationToken, Task> progressStatus, CancellationToken ct = default)
     {
         var command = CommandBuilder
         .Create(_steamBin)
@@ -126,10 +117,11 @@ internal class SteamCommand : ISteamCommand
         .BuildCommand($"{command.Compile()} ")
         .AsUser(SteamInfo.USERNAME)
         .AutoCleanConsoleStream()
+        .ExitCodeFailsWithCoded("SteamInstallFailed", "Failed to install the app using steamcmd.")
         .ExecAsync(ct);
     }
 
-    public async Task InstallAppAsync(string appid, string beta, bool validate, bool anonymous, CancellationToken ct = default)
+    public async Task InstallAppAsync(string appid, string beta, bool validate, bool anonymous, Func<string, CancellationToken, Task> progressStatus, CancellationToken ct = default)
     {
         var command = CommandBuilder
         .Create(_steamBin)
@@ -142,13 +134,15 @@ internal class SteamCommand : ISteamCommand
         }
 
         var result = await _linuxCommand
-        .BuildCommand($"{command.Compile()} ")
-        .AsUser(SteamInfo.USERNAME)
-        .AutoCleanConsoleStream()
-        .ExecAsync(ct);
+            .BuildCommand($"{command.Compile()} ")
+            .AsUser(SteamInfo.USERNAME)
+            .AutoCleanConsoleStream()
+            // .ReadConsoleOutput((line) => SteamCmdOutputProcessorExt.InstallProgressProcessor(line, progressStatus))
+            .ExitCodeFailsWithCoded("SteamInstallFailed", "Failed to install the app using steamcmd.")
+            .ExecAsync(ct);
     }
 
-    public async Task InstallAppAsync(string appid, string beta, string betaPassword, bool validate, bool anonymous, CancellationToken ct = default)
+    public async Task InstallAppAsync(string appid, string beta, string betaPassword, bool validate, bool anonymous, Func<string, CancellationToken, Task> progressStatus, CancellationToken ct = default)
     {
         var command = CommandBuilder
         .Create(_steamBin)
@@ -167,6 +161,31 @@ internal class SteamCommand : ISteamCommand
         .ExecAsync(ct);
     }
 
+    /*
+        steamcmd.sh[466]: Starting  /home/lgsm/lunaticpanel/plugins/gamehost/bash/steam/linux32/steamcmd
+        Redirecting stderr to '/home/lgsm/Steam/logs/stderr.txt'
+        Logging directory: '/home/lgsm/Steam/logs'
+        [  0%] Checking for available updates...
+        [----] Verifying installation...
+        Steam Console Client (c) Valve Corporation - version 1794537082
+        -- type 'quit' to exit --
+        Loading Steam API...CCompatManager::UpdateInvalidPlatformTracking: ignoring k_nAppIdAll, use YldRebuildInvalidPlatformTracking instead
+        OK
+        Logging in using username/password.
+        Logging in user 'USERNAME' [U:1:0] to Steam Public...ERROR (Invalid Password)
+        Unloading Steam API...OK
+
+
+        Logging in using username/password.
+        Logging in user 'USERNAME' [U:1:0] to Steam Public...
+        This computer has not been authenticated for your account using Steam Guard.
+        Please check your email for the message from Steam, and enter the Steam Guard
+        code from that message.
+        You can also enter this code at any time using 'set_steam_guard_code'
+        at the console.
+        Steam Guard code:ERROR (Account Logon Denied)
+        Unloading Steam API...OK
+    */
     public async Task LoginAsync(CancellationToken ct = default)
     {
         var credential = await ReadCachedCredentialAsync(ct);
@@ -179,6 +198,8 @@ internal class SteamCommand : ISteamCommand
         .BuildCommand($"{command.Compile()} ")
         .AsUser(SteamInfo.USERNAME)
         .AutoCleanConsoleStream()
+        .FailFastWithCoded("InvalidCredentials", "Credentials provider are invalid", SteamCmdOutputProcessorExt.LoginFailedInvalidPassword)
+        .FailFastWithCoded("RequiresSteamGuard", "Steam Guard requested.", SteamCmdOutputProcessorExt.LoginFailedSteamGuardRequired)
         .ExecAsync(ct);
     }
 
@@ -189,14 +210,18 @@ internal class SteamCommand : ISteamCommand
             command.Login(username, password, steamGuard);
         else
             command.Login(username, password);
-        await UpdateCredentialFileAsync(username, password, ct);
+        await UpdateCredentialFileAsync(username, ct);
         var result = await _linuxCommand
         .BuildCommand($"{command.Compile()} ")
         .AsUser(SteamInfo.USERNAME)
         .AutoCleanConsoleStream()
+        .FailFastWithCoded("InvalidCredentials", "Credentials provider are invalid", SteamCmdOutputProcessorExt.LoginFailedInvalidPassword)
+        .FailFastWithCoded("RequiresSteamGuard", "Steam Guard requested.", SteamCmdOutputProcessorExt.LoginFailedSteamGuardRequired)
         .ExecAsync(ct);
+        result.EnsureSuccess("AuthenticatedFailed", "Failure to authenticate.");
+
     }
-    public Task UpdateAppAsync(string appid, CancellationToken ct = default) => throw new NotImplementedException();
+
     public async Task LogoutAndPurgeAsync(CancellationToken ct = default)
     {
         if (_cachedSystemUsername != default && _cachedSystemConfigVdf != default)
@@ -214,4 +239,74 @@ internal class SteamCommand : ISteamCommand
 
     }
 
+    public async Task<string[]> GetBranchesAsync(string appid, Func<string, CancellationToken, Task> progressStatus, CancellationToken ct = default)
+    {
+        var command = CommandBuilder.Create(_steamBin)
+            .AppInfo(appid, true)
+            .Quit();
+        var result = await _linuxCommand
+        .BuildCommand($"{command.Compile()} ")
+        .PatchInAllPipesCommand(@"awk '/""branches""/{flag=1; next} flag && /""privatebranches""/{exit} flag && /^[[:space:]]*""[^""]+""[[:space:]]*$/{gsub(/[""[:space:]]/,""""); print}' | paste -sd ';' -")
+        .PatchInStdOutAsPayload()
+        .AsUser(SteamInfo.USERNAME)
+        .AutoCleanConsoleStream()
+        .ExecPayloadAsync<string>(ct);
+        return result.Split(';');
+    }
+
+    public async Task<bool> IsUpdateAvailableAsync(string appid, CancellationToken ct)
+    {
+        var acfPath = Pathf.CombineReady(Pathf.DirectorySeparatorChar, "home", SteamInfo.USERNAME, ".local", "share", "Steam", "steamapps", $"appmanifest_{appid}.acf");
+
+        var localInfo = await _linuxCommand
+            .BuildCommand(@"awk '/""buildid""/{b=$2} /""StateFlags""/{s=$2} /""BetaKey""/{k=$2} END{gsub(/""/,""""); if(!b || s!=""4"") print ""MISSING""; else print (k?k:""public"")"":""b}' """ + acfPath + @""" 2>/dev/null")
+            .OrCommand("echo MISSING")
+            .PatchInStdOutAsPayload()
+            .AsUser(SteamInfo.USERNAME)
+            .AutoCleanConsoleStream()
+            .ExecPayloadAsync<string>(ct);
+
+        localInfo = localInfo?.Trim();
+        if (string.IsNullOrEmpty(localInfo) || localInfo == "MISSING")
+            return true;
+
+        var localParts = localInfo.Split(':');
+        var activeBranch = localParts[0];
+        var localBuildId = localParts[1];
+
+        var command = CommandBuilder.Create(_steamBin)
+            .AppInfo(appid, true)
+            .Quit();
+
+        var result = await _linuxCommand
+            .BuildCommand($"{command.Compile()} ")
+            .PatchInAllPipesCommand(@"awk '/""branches""/{in_b=1; next} in_b && /""privatebranches""/{exit} in_b && /^[[:space:]]*""[^""]+""[[:space:]]*$/{gsub(/[""[:space:]]/,""""); b=$0} in_b && /""buildid""/{gsub(/[""[:space:]]/,""""); sub(/^buildid/,""""); print b"":""$0}' | paste -sd ';' -")
+            .PatchInStdOutAsPayload()
+            .AsUser(SteamInfo.USERNAME)
+            .AutoCleanConsoleStream()
+            .ExecPayloadAsync<string>(ct);
+
+        if (string.IsNullOrWhiteSpace(result))
+            return false;
+
+        var remoteBranches = result.Trim().Split(';', StringSplitOptions.RemoveEmptyEntries)
+            .Select(x => x.Split(':'))
+            .Where(p => p.Length == 2)
+            .ToDictionary(p => p[0], p => p[1], StringComparer.OrdinalIgnoreCase);
+
+        return remoteBranches.TryGetValue(activeBranch, out var remoteBuildId) && remoteBuildId != localBuildId;
+    }
+
+    public async Task<string?> IsAppInstalledAsync(string appid, CancellationToken ct = default)
+    {
+        var acfPath = Pathf.CombineReady(Pathf.DirectorySeparatorChar, "home", SteamInfo.USERNAME, ".local", "share", "Steam", "steamapps", $"appmanifest_{appid}.acf");
+        var buildId = await _linuxCommand
+            .BuildCommand(@"awk '/""buildid""/{b=$2} /""StateFlags""/{s=$2} END{gsub(/""/,""""); if(b && s==""4"") print b}' """ + acfPath + @""" 2>/dev/null")
+            .PatchInStdOutAsPayload()
+            .AsUser(SteamInfo.USERNAME)
+            .AutoCleanConsoleStream()
+            .ExecPayloadOrDefaultAsync<string>(default, ct);
+
+        return string.IsNullOrWhiteSpace(buildId) ? default : buildId.Trim();
+    }
 }

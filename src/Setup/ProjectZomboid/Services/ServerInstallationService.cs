@@ -1,19 +1,24 @@
 ﻿using GameHost.Games.Lib.Installation;
 using GameHost.Games.Lib.Installation.Payloads.Responses;
 using GameHost.Games.Lib.LinuxGameServerManager;
+using GameHost.Games.Lib.Steam;
+using LunaticPanel.Core.Abstraction.Exceptions;
 using LunaticPanel.Core.Abstraction.Plugin;
 
 namespace GameHost.Games.ProjectZomboid.Console.Services;
 
 internal class ServerInstallationService : IServerInstallation
 {
-    private readonly ILinuxGameServerManagerService _linuxGameServerManagerService;
+    private readonly ISteamInstallation _steamInstallation;
+    private readonly ISteamCommand _steamCommand;
     private readonly IDistroDependencyFileService _distroDependencyFileService;
     private readonly IPluginSystemLocation _pluginSystemLocation;
     private readonly IPluginUserLocation _pluginUserLocation;
-    public ServerInstallationService(ILinuxGameServerManagerService linuxGameServerManagerService, IDistroDependencyFileService distroDependencyFileService, IPluginLocation pluginLocation)
+    public ServerInstallationService(ISteamInstallation steamInstallation
+    , ISteamCommand steamCommand, IDistroDependencyFileService distroDependencyFileService, IPluginLocation pluginLocation)
     {
-        _linuxGameServerManagerService = linuxGameServerManagerService;
+        _steamInstallation = steamInstallation;
+        _steamCommand = steamCommand;
         _distroDependencyFileService = distroDependencyFileService;
         _pluginSystemLocation = pluginLocation;
         _pluginUserLocation = pluginLocation;
@@ -22,34 +27,10 @@ internal class ServerInstallationService : IServerInstallation
 
     public async Task<ServerUpdateResponse?> CheckUpdateAsync(CancellationToken ct = default)
     {
-        var result = await _linuxGameServerManagerService.CheckUpdateGameAsync(BaseInfo.LGSM_SERVER_ID, ct);
-        string localExtracted = "", remoteExtracted = "";
-        bool isDone = false;
-        foreach (var item in result)
-        {
-            bool localFound = item.Contains("* Local build:", StringComparison.OrdinalIgnoreCase);
-            bool remoteFound = item.Contains("* Remote build:", StringComparison.OrdinalIgnoreCase);
-            if (localFound)
-            {
-                string[] splitLocal = item.Split(':');
-                if (splitLocal.Length < 2) continue;
-                localExtracted = splitLocal[1];
-            }
-            if (remoteFound)
-            {
-                string[] splitRemote = item.Split(':');
-                if (splitRemote.Length < 2) continue;
-                remoteExtracted = splitRemote[1].Trim();
-            }
-
-            isDone = !string.IsNullOrWhiteSpace(remoteExtracted) && !string.IsNullOrWhiteSpace(localExtracted);
-            if (isDone) break;
-        }
-        if (!isDone) return default;
+        var result = await _steamCommand.IsUpdateAvailableAsync(BaseInfo.STEAM_APPID, ct);
         return new ServerUpdateResponse()
         {
-            CurrentVersion = new(localExtracted),
-            UpdateToVersion = new(remoteExtracted)
+            IsUpdateAvailable = result
         };
     }
 
@@ -62,23 +43,29 @@ internal class ServerInstallationService : IServerInstallation
 
     public async Task<VersionResponse?> GetVersionAsync(CancellationToken ct = default)
     {
-        var result = await CheckUpdateAsync(ct);
-        return result?.CurrentVersion;
+        var result = await _steamCommand.IsAppInstalledAsync(BaseInfo.STEAM_APPID, ct);
+        VersionResponse? payload = default;
+        if (result != default)
+            payload = new(result);
+        return payload;
     }
 
-    public Task InitializeAsync(CancellationToken ct = default) => Task.CompletedTask;
+    public async Task InitializeAsync(CancellationToken ct = default)
+    {
+        await _steamInstallation.InstallSteamAsync(ct);
+    }
 
     public async Task InstallAsync(Func<string, CancellationToken, Task> updateProgressStatus, CancellationToken ct = default)
     {
         await _distroDependencyFileService.DownloadOfficialDistroDependencyFile(ct);
         await _distroDependencyFileService.InstallDependenciesAsync(BaseInfo.SERVER_ID, updateProgressStatus, ct);
-        await _linuxGameServerManagerService.InstallAsync(BaseInfo.LGSM_SERVER_ID, updateProgressStatus, ct);
+        bool hasSteamCmd = await _steamInstallation.CheckSteamInstallationAsync();
+        if (!hasSteamCmd)
+            await _steamInstallation.InstallSteamAsync(ct);
+        await _steamCommand.InstallAppAsync(BaseInfo.STEAM_APPID, true, true, updateProgressStatus, ct);
     }
 
     public Task PostInstallAsync(CancellationToken ct = default) => Task.CompletedTask;
-    public async Task UpdateAsync(CancellationToken ct = default)
-    {
-        await _linuxGameServerManagerService.UpdateSoftwareAsync(BaseInfo.LGSM_SERVER_ID, ct);
-        await _linuxGameServerManagerService.UpdateGameAsync(BaseInfo.USERNAME, ct);
-    }
+    public Task UpdateAsync(Func<string, CancellationToken, Task> updateProgressStatus, CancellationToken ct = default)
+        => InstallAsync(updateProgressStatus, ct);
 }

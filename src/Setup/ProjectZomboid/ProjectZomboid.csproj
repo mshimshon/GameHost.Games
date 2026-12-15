@@ -16,14 +16,15 @@
 
 	<ItemGroup>
     	<PackageVersion Include="GameHost.Keys" Version="*" />
-	    <PackageReference  Include="LunaticPanel.Core" Version="0.7.*-*" />
-    	<PackageVersion Include="Microsoft.Extensions.DependencyInjection" Version="10.*"  />
+	    <PackageReference Include="LunaticPanel.Core" Version="0.7.*-*" />
+    	<PackageVersion Include="Microsoft.Extensions.DependencyInjection" Version="10.*" />
 	</ItemGroup>
 
 	<ItemGroup>
 	  <ProjectReference Include="..\..\Library\Installation\Installation.csproj" />
 	  <ProjectReference Include="..\..\Library\LinuxGameServerManager.Extension\LinuxGameServerManager.Extension.csproj" />
 	  <ProjectReference Include="..\..\Library\LinuxGameServerManager\LinuxGameServerManager.csproj" />
+	  <ProjectReference Include="..\..\Library\Steam\Steam.csproj" />
 	</ItemGroup>
 	<ItemGroup>
 		<Content Include="assets\**\*">

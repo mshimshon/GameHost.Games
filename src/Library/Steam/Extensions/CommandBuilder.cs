@@ -8,6 +8,7 @@ internal class CommandBuilder
     private string? _username;
     private Dictionary<string, string> _workshopItems = new();
     private List<AppUpdateModel> _appUpdate = new();
+    private List<AppInfoModel> _appInfo = new();
     private string? _password;
     private string? _steamguard;
     private bool _quit;
@@ -69,6 +70,12 @@ internal class CommandBuilder
         return this;
     }
 
+    public CommandBuilder AppInfo(string appId, bool force)
+    {
+        _appInfo.Add(new AppInfoModel(appId, force));
+        return this;
+    }
+
     public CommandBuilder AppUpdate(string appId, string beta, bool validate)
     {
         _appUpdate.Add(new AppUpdateModel(appId, beta, validate));
@@ -93,6 +100,9 @@ internal class CommandBuilder
 
         foreach (var item in _appUpdate)
             lines.Add($"+app_update {item.AppId} -beta {item.Beta}{(item.BetaPassword != default ? $" -betapassword {item.BetaPassword}" : "")}{(item.Validate ? " validate" : "")}");
+
+        foreach (var item in _appInfo)
+            lines.Add($"{(item.Force ? "+app_info_update 1 " : "")}+app_info_print {item.AppId}");
 
 
         foreach (var item in _workshopItems)

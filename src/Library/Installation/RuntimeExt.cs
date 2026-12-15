@@ -1,6 +1,7 @@
 ﻿using GameHost.Games.Lib.Common.Extensions;
 using GameHost.Games.Lib.Installation.Extensions;
 using LunaticPanel.Core.Utils.Abstraction.LinuxCommand;
+using LunaticPanel.Core.Utils.Abstraction.Logging;
 using Microsoft.Extensions.DependencyInjection;
 using System.CommandLine;
 
@@ -23,7 +24,7 @@ public static class RuntimeExt
     /// <summary>
     /// This need to be runing first before any subsequent logic
     /// </summary>
-    internal static async Task RunStartupCommandAsync(this IServiceProvider services, CancellationToken ct, params Command[] extra)
+    internal static async Task RunStartupCommandAsync(this IServiceProvider services, CancellationToken ct, string[] args, params Command[] extra)
     {
         /*
          We were checking --details for mods which didn't work for the panel then getting ready
@@ -63,8 +64,9 @@ public static class RuntimeExt
         foreach (var item in extra)
             rootCommand.WithSubCommand(item);
 
-        var cmdParsed = rootCommand.Parse(Environment.GetCommandLineArgs());
-
+        var cmdParsed = rootCommand.Parse(args);
+        foreach (var item in cmdParsed.Errors)
+            CrazyReportConsole.ReportError(item.Message);
         if (cmdParsed.Errors.Count > 0)
         {
             await rootCommand.PrintHelp();

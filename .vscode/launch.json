@@ -1,4 +1,26 @@
 {
     "version": "0.2.0",
-    "configurations": []
+    "configurations": [
+        {
+            // Attach to a .NET process running in WSL (Debian instance).
+            "name": ".NET Core Attach: WSL Debian process",
+            "type": "coreclr",
+            "request": "attach",
+            "processId": "${command:pickProcess}",
+            "pipeTransport": {
+                "pipeCwd": "${workspaceFolder}",
+                "pipeProgram": "wsl.exe",
+                "pipeArgs": [
+                    "-d",
+                    "DebianCoding",
+                    "--"
+                ],
+                "debuggerPath": "~/.vs-debugger/vs2022/vsdbg",
+                "quoteArgs": false
+            },
+            "sourceFileMap": {
+                "/mnt/c/Users/Administrator/source/repos/GameHost.Games": "${workspaceFolder}"
+            }
+        }
+    ]
 }

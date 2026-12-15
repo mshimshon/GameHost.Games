@@ -2,6 +2,5 @@
 
 public sealed record ServerUpdateResponse
 {
-    public VersionResponse? UpdateToVersion { get; set; }
-    public VersionResponse? CurrentVersion { get; set; }
+    public bool IsUpdateAvailable { get; init; }
 }

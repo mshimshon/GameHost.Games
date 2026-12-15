@@ -2,6 +2,30 @@
     "version": "2.0.0",
     "tasks": [
         {
+            "label": "Check Packages",
+            "type": "shell",
+            "command": "dotnet",
+            "args": [
+                "package",
+                "list",
+                "--project",
+                "${workspaceFolder}/src/GameHost.Games.slnx",
+            ],
+            "problemMatcher": []
+        },
+        {
+            "label": "Restore Solution",
+            "type": "shell",
+            "command": "dotnet",
+            "args": [
+                "restore",
+                "${workspaceFolder}/src/GameHost.Games.slnx",
+                "--force",
+                "--no-http-cache"
+            ],
+            "problemMatcher": []
+        },
+        {
             "label": "Clean Solution",
             "type": "shell",
             "command": "dotnet",
@@ -45,6 +69,20 @@
                 "/p:AssemblyVersion=1.0.0"
             ],
             "problemMatcher": []
+        },
+        {
+            "label": "Clear Obj/Bin",
+            "command": "rm",
+            "type": "shell",
+            "args": [
+                "-Recurse",
+                "-Force",
+                "${workspaceFolder}/src/Setup/**/bin",
+                "${workspaceFolder}/src/Setup/**/obj",
+                "${workspaceFolder}/src/Library/**/bin",
+                "${workspaceFolder}/src/Library/**/obj",
+            ],
+            "problemMatcher": "$msCompile"
         },
         {
             "label": "Act Workflow Preview Build",
