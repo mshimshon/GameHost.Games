@@ -1,4 +1,4 @@
-﻿using GameHost.Games.Lib.Installation.Payloads.Responses.Mods;
+﻿using GameHost.Games.Library.Common.Payloads.Responses.Mods;
 
 namespace GameHost.Games.Lib.Installation.Optionals;
 

@@ -1,4 +1,4 @@
-﻿using GameHost.Games.Lib.Installation.Providers;
+﻿using GameHost.Games.Library.Common.Providers;
 using System.Text.Json.Serialization;
 
 namespace GameHost.Games.Lib.Installation.Payloads.Responses.StatupParameters;

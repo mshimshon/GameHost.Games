@@ -71,20 +71,6 @@
             "problemMatcher": []
         },
         {
-            "label": "Clear Obj/Bin",
-            "command": "rm",
-            "type": "shell",
-            "args": [
-                "-Recurse",
-                "-Force",
-                "${workspaceFolder}/src/Setup/**/bin",
-                "${workspaceFolder}/src/Setup/**/obj",
-                "${workspaceFolder}/src/Library/**/bin",
-                "${workspaceFolder}/src/Library/**/obj",
-            ],
-            "problemMatcher": "$msCompile"
-        },
-        {
             "label": "Act Workflow Preview Build",
             "command": "act",
             "type": "shell",

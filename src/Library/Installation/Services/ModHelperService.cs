@@ -1,5 +1,5 @@
-﻿using GameHost.Keys.Features;
-using GameHost.Games.Lib.Installation.Payloads.Responses.Mods;
+﻿using GameHost.Games.Library.Common.Payloads.Responses.Mods;
+using GameHost.Keys.Features;
 using LunaticPanel.Core.Abstraction.Plugin;
 using System.Text.Json;
 using System.Text.Json.Serialization;

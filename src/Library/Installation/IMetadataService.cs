@@ -1,5 +1,5 @@
 ﻿using GameHost.Games.Lib.Installation.Payloads.Responses;
-using GameHost.Games.Lib.Installation.Payloads.Responses.GameInfo;
+using GameHost.Games.Library.Common.Payloads.Responses.GameInfo;
 
 namespace GameHost.Games.Lib.Installation;
 

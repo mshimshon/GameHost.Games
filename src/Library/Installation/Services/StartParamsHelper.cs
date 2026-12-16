@@ -1,9 +1,9 @@
 ﻿using GameHost.Keys.Features;
-using GameHost.Games.Lib.Installation.Payloads.Responses.GameInfo;
 using GameHost.Games.Lib.Installation.Payloads.Responses.StatupParameters;
 using LunaticPanel.Core.Abstraction.Plugin;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using GameHost.Games.Library.Common.Payloads.Responses.GameInfo;
 
 namespace GameHost.Games.Lib.Installation.Services;
 

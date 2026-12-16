@@ -1,4 +1,5 @@
-﻿using GameHost.Games.Lib.Common.Extensions;
+﻿using GameHost.Games.Lib.Common;
+using GameHost.Games.Lib.Common.Extensions;
 using GameHost.Games.Lib.Steam.Engine.Exceptions;
 using GameHost.Games.Lib.Steam.Extensions;
 using LunaticPanel.Core.Abstraction.Exceptions;
@@ -9,6 +10,8 @@ using LunaticPanel.Core.Utils.Abstraction.LinuxCommand;
 using LunaticPanel.Core.Utils.Abstraction.Logging;
 using LunaticPanel.Core.Utils.LinuxCommand;
 using System.Text;
+using System.Text.Json;
+using System.Text.Json.Nodes;
 
 namespace GameHost.Games.Lib.Steam.Engine;
 
@@ -113,12 +116,18 @@ internal class SteamCommand : ISteamCommand
             var cred = await ReadCachedCredentialAsync(ct);
             command.Login(cred.Username);
         }
+        else
+        {
+            command.Login();
+        }
+        await GetBranchesAsync(appid, ct); // Update Branches in GameInfo
         var result = await _linuxCommand
-        .BuildCommand($"{command.Compile()} ")
-        .AsUser(SteamInfo.USERNAME)
-        .AutoCleanConsoleStream()
-        .ExitCodeFailsWithCoded("SteamInstallFailed", "Failed to install the app using steamcmd.")
-        .ExecAsync(ct);
+            .BuildCommand($"{command.Compile()} ")
+            .AsUser(SteamInfo.USERNAME)
+            .AutoCleanConsoleStream()
+            .ReadConsoleStandardOutput((line) => SteamCmdOutputProcessorExt.InstallProgressProcessor(line, ct, progressStatus))
+            .ExitCodeFailsWithCoded("SteamInstallFailed", "Failed to install the app using steamcmd.")
+            .ExecAsync(ct);
     }
 
     public async Task InstallAppAsync(string appid, string beta, bool validate, bool anonymous, Func<string, CancellationToken, Task> progressStatus, CancellationToken ct = default)
@@ -126,6 +135,7 @@ internal class SteamCommand : ISteamCommand
         var command = CommandBuilder
         .Create(_steamBin)
         .AppUpdate(appid, beta, validate)
+        .Login()
         .Quit();
         if (!anonymous)
         {
@@ -133,11 +143,12 @@ internal class SteamCommand : ISteamCommand
             command.Login(cred.Username);
         }
 
+        await GetBranchesAsync(appid, ct); // Update Branches in GameInfo
         var result = await _linuxCommand
             .BuildCommand($"{command.Compile()} ")
             .AsUser(SteamInfo.USERNAME)
             .AutoCleanConsoleStream()
-            // .ReadConsoleOutput((line) => SteamCmdOutputProcessorExt.InstallProgressProcessor(line, progressStatus))
+            .ReadConsoleStandardOutput((line) => SteamCmdOutputProcessorExt.InstallProgressProcessor(line, ct, progressStatus))
             .ExitCodeFailsWithCoded("SteamInstallFailed", "Failed to install the app using steamcmd.")
             .ExecAsync(ct);
     }
@@ -154,6 +165,7 @@ internal class SteamCommand : ISteamCommand
             command.Login(cred.Username);
         }
 
+        await GetBranchesAsync(appid, ct); // Update Branches in GameInfo
         var result = await _linuxCommand
         .BuildCommand($"{command.Compile()} ")
         .AsUser(SteamInfo.USERNAME)
@@ -239,19 +251,35 @@ internal class SteamCommand : ISteamCommand
 
     }
 
-    public async Task<string[]> GetBranchesAsync(string appid, Func<string, CancellationToken, Task> progressStatus, CancellationToken ct = default)
+    public async Task<string[]> GetBranchesAsync(string appid, CancellationToken ct = default)
     {
         var command = CommandBuilder.Create(_steamBin)
             .AppInfo(appid, true)
+            .Login()
             .Quit();
         var result = await _linuxCommand
         .BuildCommand($"{command.Compile()} ")
-        .PatchInAllPipesCommand(@"awk '/""branches""/{flag=1; next} flag && /""privatebranches""/{exit} flag && /^[[:space:]]*""[^""]+""[[:space:]]*$/{gsub(/[""[:space:]]/,""""); print}' | paste -sd ';' -")
+        .PatchInAllPipesCommand("""awk '/branches/{in_b=1;next} in_b&&/{/{d++;next} in_b&&/}/{d--;if(d==0)exit;next} in_b&&d==1{gsub(/"/,"",$1);out=(out?out";":"")$1} END{print out}'""")
         .PatchInStdOutAsPayload()
         .AsUser(SteamInfo.USERNAME)
         .AutoCleanConsoleStream()
+        .ExitCodeFailsWithCoded("SteamCmdCannotGetBranches", "Couldn't get the steam branches for the server.")
         .ExecPayloadAsync<string>(ct);
-        return result.Split(';');
+        var branches = result.Split(';');
+
+        // Update the gameinfo file with latest available branches.
+        string gameInfoFile = Pathf.Combine(Environment.CurrentDirectory, "config", "game_info.json");
+        await _atomicFileSystem.WriteAtomicAsync(gameInfoFile, content =>
+        {
+            JsonNode node = JsonNode.Parse(content)!;
+            var jsonArray = new JsonArray();
+            foreach (var branch in branches)
+                jsonArray.Add(branch);
+            node["SteamBranch"] = jsonArray;
+            return node.ToJsonString(JsonCommonExt.Options);
+        }, ct, "lgsm", "0655");
+
+        return branches;
     }
 
     public async Task<bool> IsUpdateAvailableAsync(string appid, CancellationToken ct)
@@ -309,4 +337,7 @@ internal class SteamCommand : ISteamCommand
 
         return string.IsNullOrWhiteSpace(buildId) ? default : buildId.Trim();
     }
+
+    public Task UpdateAppAsync(string appid, bool validate, bool anonymous, Func<string, CancellationToken, Task> progressStatus, CancellationToken ct = default)
+        => InstallAppAsync(appid, validate, anonymous, progressStatus);
 }

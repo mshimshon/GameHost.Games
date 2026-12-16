@@ -1,11 +1,11 @@
 ﻿using GameHost.Keys.Features;
 using GameHost.Games.Lib.Installation.Payloads.Responses;
-using GameHost.Games.Lib.Installation.Payloads.Responses.GameInfo;
 using GameHost.Games.Lib.Installation.Exceptions;
 using LunaticPanel.Core.Abstraction.Plugin;
 using System.Text.Json;
 using LunaticPanel.Core.Abstraction.Extensions;
 using LunaticPanel.Core.Utils.Abstraction.Logging;
+using GameHost.Games.Library.Common.Payloads.Responses.GameInfo;
 
 namespace GameHost.Games.Lib.Installation.Services;
 
