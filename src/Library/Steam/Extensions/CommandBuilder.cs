@@ -7,6 +7,7 @@ internal class CommandBuilder
     private readonly string _binary;
     private string? _username;
     private Dictionary<string, string> _workshopItems = new();
+    private List<AppUninstallModel> _uninstall = new();
     private List<AppUpdateModel> _appUpdate = new();
     private List<AppInfoModel> _appInfo = new();
     private string? _password;
@@ -69,6 +70,11 @@ internal class CommandBuilder
         _appUpdate.Add(new AppUpdateModel(appId, "public", validate));
         return this;
     }
+    public CommandBuilder AppUninstall(string appId)
+    {
+        _uninstall.Add(new AppUninstallModel(appId));
+        return this;
+    }
 
     public CommandBuilder AppInfo(string appId, bool force)
     {
@@ -104,6 +110,8 @@ internal class CommandBuilder
         foreach (var item in _appInfo)
             lines.Add($"{(item.Force ? "+app_info_update 1 " : "")}+app_info_print {item.AppId}");
 
+        foreach (var item in _uninstall)
+            lines.Add($"+app_uninstall {item.AppId}");
 
         foreach (var item in _workshopItems)
             lines.Add($"+workshop_download_item {item.Value} {item.Key}");

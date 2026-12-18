@@ -99,12 +99,38 @@ internal class SteamCommand : ISteamCommand
 
     public async Task DownloadWorkshopItemAsync(string appid, string workshopId, Func<string, CancellationToken, Task> progressStatus, CancellationToken ct = default)
     {
-        var result = await _linuxCommand
-             .BuildCommand($"{_steamBin} +workshop_download_item {appid} {workshopId} +quit")
-             .AsUser(SteamInfo.USERNAME)
-             .AutoCleanConsoleStream()
-             .ExecAsync(ct);
+        await _linuxCommand
+         .BuildCommand($"{_steamBin} +workshop_download_item {appid} {workshopId} +quit")
+         .AsUser(SteamInfo.USERNAME)
+         .AutoCleanConsoleStream()
+         .ExitCodeFailsWithCoded("SteamWorkshopItemDownloadFailed", $"Failed to install workshop item {workshopId} for app {appid} using steamcmd.")
+         .ExecAsync(ct);
     }
+
+    public async Task UninstallAppAsync(string appid, bool anonymous, Func<string, CancellationToken, Task> progressStatus, CancellationToken ct = default)
+    {
+        var command = CommandBuilder
+        .Create(_steamBin)
+        .AppUninstall(appid)
+        .Quit();
+        if (!anonymous)
+        {
+            var cred = await ReadCachedCredentialAsync(ct);
+            command.Login(cred.Username);
+        }
+        else
+        {
+            command.Login();
+        }
+        await _linuxCommand
+            .BuildCommand($"{command.Compile()} ")
+            .AsUser(SteamInfo.USERNAME)
+            .AutoCleanConsoleStream()
+            .ReadConsoleStandardOutput((line) => SteamCmdOutputProcessorExt.InstallProgressProcessor(line, ct, progressStatus))
+            .ExitCodeFailsWithCoded("SteamInstallFailed", $"Failed to install the app {appid} using steamcmd.")
+            .ExecAsync(ct);
+    }
+
     public async Task InstallAppAsync(string appid, bool validate, bool anonymous, Func<string, CancellationToken, Task> progressStatus, CancellationToken ct = default)
     {
         var command = CommandBuilder
@@ -121,12 +147,12 @@ internal class SteamCommand : ISteamCommand
             command.Login();
         }
         await GetBranchesAsync(appid, ct); // Update Branches in GameInfo
-        var result = await _linuxCommand
+        await _linuxCommand
             .BuildCommand($"{command.Compile()} ")
             .AsUser(SteamInfo.USERNAME)
             .AutoCleanConsoleStream()
             .ReadConsoleStandardOutput((line) => SteamCmdOutputProcessorExt.InstallProgressProcessor(line, ct, progressStatus))
-            .ExitCodeFailsWithCoded("SteamInstallFailed", "Failed to install the app using steamcmd.")
+            .ExitCodeFailsWithCoded("SteamInstallFailed", $"Failed to install the app {appid} using steamcmd.")
             .ExecAsync(ct);
     }
 
@@ -144,12 +170,12 @@ internal class SteamCommand : ISteamCommand
         }
 
         await GetBranchesAsync(appid, ct); // Update Branches in GameInfo
-        var result = await _linuxCommand
+        await _linuxCommand
             .BuildCommand($"{command.Compile()} ")
             .AsUser(SteamInfo.USERNAME)
             .AutoCleanConsoleStream()
             .ReadConsoleStandardOutput((line) => SteamCmdOutputProcessorExt.InstallProgressProcessor(line, ct, progressStatus))
-            .ExitCodeFailsWithCoded("SteamInstallFailed", "Failed to install the app using steamcmd.")
+            .ExitCodeFailsWithCoded("SteamInstallFailed", $"Failed to install the app {appid} using steamcmd.")
             .ExecAsync(ct);
     }
 
@@ -166,10 +192,11 @@ internal class SteamCommand : ISteamCommand
         }
 
         await GetBranchesAsync(appid, ct); // Update Branches in GameInfo
-        var result = await _linuxCommand
+        await _linuxCommand
         .BuildCommand($"{command.Compile()} ")
         .AsUser(SteamInfo.USERNAME)
         .AutoCleanConsoleStream()
+        .ExitCodeFailsWithCoded("SteamInstallFailed", $"Failed to install the app {appid} using steamcmd.")
         .ExecAsync(ct);
     }
 
@@ -243,12 +270,12 @@ internal class SteamCommand : ISteamCommand
         var command = CommandBuilder.Create(_steamBin).Quit();
         command.Login(cred.Username);
         command.Logout();
-        var result = await _linuxCommand
+        await _linuxCommand
         .BuildCommand($"{command.Compile()} ")
         .AsUser(SteamInfo.USERNAME)
         .AutoCleanConsoleStream()
+        .ExitCodeFailsWithCoded("SteamLogoutFailed", "Couldn't logout cached user from steam.")
         .ExecAsync(ct);
-
     }
 
     public async Task<string[]> GetBranchesAsync(string appid, CancellationToken ct = default)
@@ -285,39 +312,48 @@ internal class SteamCommand : ISteamCommand
     public async Task<bool> IsUpdateAvailableAsync(string appid, CancellationToken ct)
     {
         var acfPath = Pathf.CombineReady(Pathf.DirectorySeparatorChar, "home", SteamInfo.USERNAME, ".local", "share", "Steam", "steamapps", $"appmanifest_{appid}.acf");
+        var updateInfoCommand = CommandBuilder.Create(_steamBin)
+            .AppInfo(appid, true)
+            .Login()
+            .Quit();
 
         var localInfo = await _linuxCommand
-            .BuildCommand(@"awk '/""buildid""/{b=$2} /""StateFlags""/{s=$2} /""BetaKey""/{k=$2} END{gsub(/""/,""""); if(!b || s!=""4"") print ""MISSING""; else print (k?k:""public"")"":""b}' """ + acfPath + @""" 2>/dev/null")
-            .OrCommand("echo MISSING")
-            .PatchInStdOutAsPayload()
+            .BuildCommand($"{updateInfoCommand.Compile()} ")
             .AsUser(SteamInfo.USERNAME)
             .AutoCleanConsoleStream()
+            .ExitCodeFailsWithCoded("SteamAppInfoFetchFailed", "Getting Update app information failed.")
+            .ExecAsync(ct);
+
+        var outputFileTmp = Path.GetTempFileName();
+        await _atomicFileSystem.WriteAtomicAsync(outputFileTmp, localInfo.StandardOutput, ct);
+        var updateInfo = await _linuxCommand
+            .BuildCommand(@"awk '/""buildid""/{b=$2} /""StateFlags""/{s=$2} /""BetaKey""/{k=$2} END{gsub(/""/,""""); if(!b || s!=""4"") print ""MISSING""; else print (k?k:""public"")"":""b}' """ + outputFileTmp + @""" 2>/dev/null")
+            .OrCommand("echo MISSING")
+            .PatchInStdOutAsPayload()
+            .AutoCleanConsoleStream()
+            .ExitCodeFailsWithCoded("SteamBranchesFailures", "Failed to extract steam app update info.")
             .ExecPayloadAsync<string>(ct);
 
-        localInfo = localInfo?.Trim();
-        if (string.IsNullOrEmpty(localInfo) || localInfo == "MISSING")
+        updateInfo = updateInfo?.Trim();
+        if (string.IsNullOrEmpty(updateInfo) || updateInfo == "MISSING")
             return true;
 
-        var localParts = localInfo.Split(':');
+        var localParts = updateInfo.Split(':');
         var activeBranch = localParts[0];
         var localBuildId = localParts[1];
 
-        var command = CommandBuilder.Create(_steamBin)
-            .AppInfo(appid, true)
-            .Quit();
-
-        var result = await _linuxCommand
-            .BuildCommand($"{command.Compile()} ")
-            .PatchInAllPipesCommand(@"awk '/""branches""/{in_b=1; next} in_b && /""privatebranches""/{exit} in_b && /^[[:space:]]*""[^""]+""[[:space:]]*$/{gsub(/[""[:space:]]/,""""); b=$0} in_b && /""buildid""/{gsub(/[""[:space:]]/,""""); sub(/^buildid/,""""); print b"":""$0}' | paste -sd ';' -")
+        var branchInfo = await _linuxCommand
+            .BuildCommand("""awk '/"branches"/{in_b=1; next} in_b && /"privatebranches"/{exit} in_b && /^[[:space:]]*"[^"]+"[[:space:]]*$/{gsub(/["[:space:]]/,""); b=$0} in_b && /"buildid"/{gsub(/["[:space:]]/,""); sub(/^buildid/,""); print b":"$0}' """ + outputFileTmp + """ | paste -sd ';' -""")
             .PatchInStdOutAsPayload()
-            .AsUser(SteamInfo.USERNAME)
             .AutoCleanConsoleStream()
+            .ExitCodeFailsWithCoded("SteamBranchesFailures", "Steam Command Failed to extract steam branches.")
             .ExecPayloadAsync<string>(ct);
 
-        if (string.IsNullOrWhiteSpace(result))
+
+        if (string.IsNullOrWhiteSpace(branchInfo))
             return false;
 
-        var remoteBranches = result.Trim().Split(';', StringSplitOptions.RemoveEmptyEntries)
+        var remoteBranches = branchInfo.Trim().Split(';', StringSplitOptions.RemoveEmptyEntries)
             .Select(x => x.Split(':'))
             .Where(p => p.Length == 2)
             .ToDictionary(p => p[0], p => p[1], StringComparer.OrdinalIgnoreCase);
@@ -329,10 +365,11 @@ internal class SteamCommand : ISteamCommand
     {
         var acfPath = Pathf.CombineReady(Pathf.DirectorySeparatorChar, "home", SteamInfo.USERNAME, ".local", "share", "Steam", "steamapps", $"appmanifest_{appid}.acf");
         var buildId = await _linuxCommand
-            .BuildCommand(@"awk '/""buildid""/{b=$2} /""StateFlags""/{s=$2} END{gsub(/""/,""""); if(b && s==""4"") print b}' """ + acfPath + @""" 2>/dev/null")
+            .BuildCommand(""""awk -F'"' '/"buildid"/{b=$4} /"StateFlags"/{s=$4} END{if(b && s=="4") print b}' """" + acfPath + """" 2>/dev/null"""")
             .PatchInStdOutAsPayload()
             .AsUser(SteamInfo.USERNAME)
             .AutoCleanConsoleStream()
+            .ExitCodeFailsWithCoded("SteamFailedToCheckInstalledApp", "Failed to Check if app installed.")
             .ExecPayloadOrDefaultAsync<string>(default, ct);
 
         return string.IsNullOrWhiteSpace(buildId) ? default : buildId.Trim();

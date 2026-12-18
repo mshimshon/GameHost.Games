@@ -32,7 +32,7 @@ public static class SteamCmdOutputProcessorExt
         CrazyReportConsole.ReportHighlight($"{hex} = {progress}");
         if (hex.Equals("0x61", StringComparison.OrdinalIgnoreCase))
             await onProgress.Invoke($"Downloading {progress}...", ct);
-        else if (hex.Equals("0x81", StringComparison.OrdinalIgnoreCase))
+        else if (hex.Equals("0x81", StringComparison.OrdinalIgnoreCase) || hex.Equals("0x5", StringComparison.OrdinalIgnoreCase))
             await onProgress.Invoke($"Validating {progress}...", ct);
         else if (hex.Equals("0x101", StringComparison.OrdinalIgnoreCase))
             await onProgress.Invoke($"Installing {progress}...", ct);

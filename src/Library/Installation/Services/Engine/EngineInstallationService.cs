@@ -5,6 +5,7 @@ using LunaticPanel.Core.Abstraction.Plugin;
 using LunaticPanel.Core.Utils.Abstraction.IO;
 using System.Text.Json;
 using LunaticPanel.Core.Abstraction.Extensions;
+using LunaticPanel.Core.Utils.Abstraction.Logging;
 
 namespace GameHost.Games.Lib.Installation.Services.Engine;
 
@@ -72,8 +73,16 @@ internal class EngineInstallationService : IEngineInstallation
                 if (nextProgressStatus == default) break;
                 var next = nextProgressStatus;
                 nextProgressStatus = default;
-                await WriteProgressFile(next, drainCts.Token);
-                await Task.Delay(50);
+                try
+                {
+                    await WriteProgressFile(next, drainCts.Token);
+                    await Task.Delay(50);
+                }
+                catch (System.Exception ex)
+                {
+                    CrazyReportConsole.ReportErrorException(ex.Message, ex);
+                }
+
             } while (nextProgressStatus != default && !drainCts.IsCancellationRequested);
             lock (_lock)
                 isProgressReportBusy = false;
