@@ -78,6 +78,5 @@ internal class ServerControlService : IServerControl
         bool configDoesExist = File.Exists(configFilePath);
         if (configDoesExist) return;
         File.Copy(BaseInfo.DEFAULT_CONFIG, configFilePath);
-
     }
 }

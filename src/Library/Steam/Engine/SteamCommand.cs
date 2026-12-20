@@ -256,8 +256,8 @@ internal class SteamCommand : ISteamCommand
         .AutoCleanConsoleStream()
         .FailFastWithCoded("InvalidCredentials", "Credentials provider are invalid", SteamCmdOutputProcessorExt.LoginFailedInvalidPassword)
         .FailFastWithCoded("RequiresSteamGuard", "Steam Guard requested.", SteamCmdOutputProcessorExt.LoginFailedSteamGuardRequired)
+        .ExitCodeFailsWithCoded("AuthenticatedFailed", "Failure to authenticate.")
         .ExecAsync(ct);
-        result.EnsureSuccess("AuthenticatedFailed", "Failure to authenticate.");
 
     }
 
