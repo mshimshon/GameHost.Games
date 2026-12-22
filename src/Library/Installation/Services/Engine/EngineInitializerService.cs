@@ -37,24 +37,24 @@ internal sealed class EngineInitializerService : IEngineInitializerService
         var identityContentJson = JsonSerializer.Serialize(identityContent, JsonCommonExt.Options);
         await _atomicFileSystem.WriteAtomicAsync(identityFile, identityContentJson, ct);
 
-        bool isUsernameCreated = await _linuxCommand.CheckUsernameExistCommand(BaseInfo.USERNAME).ExecPayloadAsync<bool>(ct);
+        bool isUsernameCreated = await _linuxCommand.CheckUsernameExistCommand(InstallationConfiguration.USERNAME).ExecPayloadAsync<bool>(ct);
         if (!isUsernameCreated)
         {
             var resultUsercreate = await _linuxCommand
-            .BuildCommand($"adduser --home /home/{BaseInfo.USERNAME} --system --shell /usr/sbin/nologin {BaseInfo.USERNAME} ")
+            .BuildCommand($"adduser --home /home/{InstallationConfiguration.USERNAME} --system --shell /usr/sbin/nologin {InstallationConfiguration.USERNAME} ")
             .ExecAsync();
             if (resultUsercreate.Failed)
                 throw new CreateUsernameFailedException(resultUsercreate.StandardError);
         }
         var ensurePermissionSet = await _linuxCommand
-            .BuildCommand($"[ $(stat -c %u /home/{BaseInfo.USERNAME}) -eq $(id -u {BaseInfo.USERNAME}) ]")
-            .AndCommand($"[ $(stat -c %g /home/{BaseInfo.USERNAME}) -eq $(id -g {BaseInfo.USERNAME}) ] ")
-            .OrCommand($"chown -R {BaseInfo.USERNAME}:{BaseInfo.USERNAME} /home/{BaseInfo.USERNAME}")
+            .BuildCommand($"[ $(stat -c %u /home/{InstallationConfiguration.USERNAME}) -eq $(id -u {InstallationConfiguration.USERNAME}) ]")
+            .AndCommand($"[ $(stat -c %g /home/{InstallationConfiguration.USERNAME}) -eq $(id -g {InstallationConfiguration.USERNAME}) ] ")
+            .OrCommand($"chown -R {InstallationConfiguration.USERNAME}:{InstallationConfiguration.USERNAME} /home/{InstallationConfiguration.USERNAME}")
             .ExecAsync();
         if (ensurePermissionSet.Failed) throw new PermissionSetFailedException();
         var resultDepInstall = await _linuxCommand
         .BuildCommand($"dpkg --add-architecture i386")
-        .AndCommand($"apt-get install -y {string.Join(' ', BaseInfo.SystemDependencies)}")
+        .AndCommand($"apt-get install -y {string.Join(' ', InstallationConfiguration.SystemDependencies)}")
         .ExecAsync();
         if (resultDepInstall.Failed)
             throw new InstallDependenciesFailedException(resultDepInstall.StandardError);

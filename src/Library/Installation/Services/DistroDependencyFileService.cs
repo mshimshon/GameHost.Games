@@ -38,7 +38,7 @@ internal class DistroDependencyFileService : IDistroDependencyFileService
         _pluginUserLocation = pluginLocation;
         _crazyReport = crazyReport;
         _safeFileWriter = safeFileWriter;
-        _pluginUserLocation.SetUsername(BaseInfo.USERNAME);
+        _pluginUserLocation.SetUsername(InstallationConfiguration.USERNAME);
     }
 
     public async Task<DistroInformationResponse> GetDistroAsync(CancellationToken ct = default)
@@ -111,20 +111,20 @@ internal class DistroDependencyFileService : IDistroDependencyFileService
     {
         _crazyReport.ReportInfo("Downloading Distro Dependency File...");
         var distroInfo = await GetDistroAsync(ct);
-        var depFilename = string.Format(BaseInfo.DISTRO_DEP_FILENAME_FORMAT, distroInfo.Id, distroInfo.VersionId);
-        string targetLocation = _pluginUserLocation.GetUserDownloadFor(BaseInfo.PLUGIN_MODULE_NAME, BaseInfo.DISTRO_DEP_FILENAME);
+        var depFilename = string.Format(InstallationConfiguration.DISTRO_DEP_FILENAME_FORMAT, distroInfo.Id, distroInfo.VersionId);
+        string targetLocation = _pluginUserLocation.GetUserDownloadFor(InstallationConfiguration.PLUGIN_MODULE_NAME, InstallationConfiguration.DISTRO_DEP_FILENAME);
         if (_debug)
         {
             var depCommonFilename = string.Format("dep_{0}_{1}_common.json", distroInfo.Id, distroInfo.VersionId);
             //dep_debian_13_common
             _crazyReport.ReportWarning("Debug Build, Using Mockup Location.");
-            string depCommonFile = _pluginUserLocation.GetUserDownloadFor(BaseInfo.PLUGIN_MODULE_NAME, [BaseInfo.MOCK_FOLDER], depCommonFilename);
+            string depCommonFile = _pluginUserLocation.GetUserDownloadFor(InstallationConfiguration.PLUGIN_MODULE_NAME, [InstallationConfiguration.MOCK_FOLDER], depCommonFilename);
             if (!File.Exists(depCommonFile))
                 throw new DistroDependencyDownloadFailedException("", "", "Failed to get dev common dependency file (File not found).");
             List<string>? common = JsonSerializer.Deserialize<List<string>>(File.ReadAllText(depCommonFile), _jsonSerializerOptions);
             if (common == default)
                 throw new DistroDependencyDownloadFailedException("", "", "Cannot read common dep dev file.");
-            string installerLocation = _pluginUserLocation.GetUserDownloadBase(BaseInfo.PLUGIN_MODULE_NAME, [BaseInfo.MOCK_FOLDER, "installers"]);
+            string installerLocation = _pluginUserLocation.GetUserDownloadBase(InstallationConfiguration.PLUGIN_MODULE_NAME, [InstallationConfiguration.MOCK_FOLDER, "installers"]);
             DistroDependencyFileResponse dependencyFile = new()
             {
                 Common = common,
@@ -160,7 +160,7 @@ internal class DistroDependencyFileService : IDistroDependencyFileService
 
     private DistroDependencyFileResponse ReadDependencyFile(CancellationToken ct = default)
     {
-        string targetLocation = _pluginUserLocation.GetUserDownloadFor(BaseInfo.PLUGIN_MODULE_NAME, BaseInfo.DISTRO_DEP_FILENAME);
+        string targetLocation = _pluginUserLocation.GetUserDownloadFor(InstallationConfiguration.PLUGIN_MODULE_NAME, InstallationConfiguration.DISTRO_DEP_FILENAME);
         _crazyReport.ReportInfo($"Reading Distro Dependency File {targetLocation}");
 
         string json = File.ReadAllText(targetLocation);

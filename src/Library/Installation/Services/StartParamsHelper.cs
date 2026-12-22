@@ -26,7 +26,7 @@ internal class StartParamsHelper : IStartParamsHelper
         _pluginSystemLocation = pluginLocation;
         _metadataService = metadataService;
         _pluginUserLocation = pluginLocation;
-        pluginLocation.SetUsername(BaseInfo.USERNAME);
+        pluginLocation.SetUsername(InstallationConfiguration.USERNAME);
 
     }
 

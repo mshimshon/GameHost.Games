@@ -3,6 +3,7 @@ using GameHost.Games.Lib.Installation.Payloads.Responses;
 using GameHost.Games.Lib.LinuxGameServerManager;
 using GameHost.Games.Lib.Steam;
 using LunaticPanel.Core.Abstraction.Exceptions;
+using LunaticPanel.Core.Abstraction.Extensions;
 using LunaticPanel.Core.Abstraction.Plugin;
 
 namespace GameHost.Games.ProjectZomboid.Console.Services;
@@ -13,14 +14,19 @@ internal class ServerInstallationService : IServerInstallation
     private readonly ISteamCommand _steamCommand;
     private readonly IDistroDependencyFileService _distroDependencyFileService;
     private readonly IPluginSystemLocation _pluginSystemLocation;
+    private readonly ILinuxSystemdBuilderService _linuxSystemdBuilderService;
     private readonly IPluginUserLocation _pluginUserLocation;
-    public ServerInstallationService(ISteamInstallation steamInstallation
-    , ISteamCommand steamCommand, IDistroDependencyFileService distroDependencyFileService, IPluginLocation pluginLocation)
+    public ServerInstallationService(ISteamInstallation steamInstallation,
+        ISteamCommand steamCommand,
+        IDistroDependencyFileService distroDependencyFileService,
+        IPluginLocation pluginLocation,
+        ILinuxSystemdBuilderService linuxSystemdBuilderService)
     {
         _steamInstallation = steamInstallation;
         _steamCommand = steamCommand;
         _distroDependencyFileService = distroDependencyFileService;
         _pluginSystemLocation = pluginLocation;
+        _linuxSystemdBuilderService = linuxSystemdBuilderService;
         _pluginUserLocation = pluginLocation;
         _pluginUserLocation.SetUsername(BaseInfo.USERNAME);
     }
@@ -65,6 +71,15 @@ internal class ServerInstallationService : IServerInstallation
         await _steamCommand.InstallAppAsync(BaseInfo.STEAM_APPID, true, true, updateProgressStatus, ct);
     }
 
+    public async Task InstallServiceAsync(CancellationToken ct = default)
+    {
+        string runner = Pathf.Combine(SteamInfo.SteamAppCommon, "'Project Zomboid Dedicated Server'", "start-server.sh");
+        await _linuxSystemdBuilderService
+            .SetBinary(runner)
+            .OverrideServiceName("projectzomboid")
+            .SaveAsync(ct);
+
+    }
     public Task PostInstallAsync(CancellationToken ct = default) => Task.CompletedTask;
     public Task UpdateAsync(Func<string, CancellationToken, Task> updateProgressStatus, CancellationToken ct = default)
         => InstallAsync(updateProgressStatus, ct);

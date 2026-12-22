@@ -145,39 +145,14 @@ internal class EngineInstallationService : IEngineInstallation
 
     public async Task PostInstallAsync(CancellationToken ct = default)
     {
-        CreateService();
+        await InstallServiceAsync(ct);
         // ServerIdentityResponse
         await _serverInstallation.PostInstallAsync(ct);
     }
 
-    public string GetGameBin() => _serverInstallation.GetGameBin();
 
 
-    public void CreateService()
-    {
-        string bin = GetGameBin();
-        string envrionment = _pluginSystemLocation.GetConfigFor("systemd", ".env");
-        string appdata = _pluginSystemLocation.GetAppDataBase("systemd", "logs");
-        string latestLogFile = Pathf.CombineReadyFile(appdata, "latest.log");
-        string gameWorkingDir = Path.GetDirectoryName(bin)!;
-        StringBuilder service = new StringBuilder();
-        service.AppendLine("[Unit]");
-        service.AppendLine("Description=GameHost Server Service");
-        service.AppendLine("After=network-online.target");
-        service.AppendLine("Wants=network-online.target");
 
-        service.AppendLine("[Service]");
-        service.AppendLine("Type=simple");
-        service.AppendLine($"User={BaseInfo.USERNAME}");
-        service.AppendLine($"Group=user");
-        service.AppendLine($"WorkingDirectory={gameWorkingDir}");
-        service.AppendLine($"EnvironmentFile={envrionment}");
-
-        service.AppendLine("StandardOutput=file:/tmp/gamehost.log");
-        service.AppendLine("StandardError=inherit");
-        service.AppendLine($"ExecStopPost=/bin/sh -c '[ -s {latestLogFile} ] && mv {latestLogFile} {appdata}/server-$(date +%%Y-%%m-%%d_%%H-%%M-%%S).log || true'");
-
-    }
 
     public async Task InstallServiceAsync(CancellationToken ct = default)
     {

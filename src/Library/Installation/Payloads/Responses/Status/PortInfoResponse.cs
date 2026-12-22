@@ -1,7 +1,7 @@
 ﻿namespace GameHost.Games.Lib.Installation.Payloads.Responses.Status;
 
 
-public record PortInfoResponse
+public sealed record PortInfoResponse
 {
     public string Name { get; set; } = default!;
     public string Port { get; set; } = default!;

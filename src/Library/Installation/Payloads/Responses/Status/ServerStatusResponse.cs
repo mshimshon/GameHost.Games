@@ -1,4 +1,4 @@
-﻿using GameHost.Games.Lib.Installation.Payloads.Responses.Status.Enums;
+﻿using GameHost.Games.Lib.Common.Payloads.Responses;
 
 namespace GameHost.Games.Lib.Installation.Payloads.Responses.Status;
 

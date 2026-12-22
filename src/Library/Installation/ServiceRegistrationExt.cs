@@ -27,5 +27,6 @@ public static class ServiceRegistrationExt
         services.AddScoped<IEngineModService, EngineModService>();
         services.AddScoped<IModHelperService, ModHelperService>();
         services.AddScoped<IStartParamsHelper, StartParamsHelper>();
+        services.AddScoped<ILinuxSystemdBuilderService, LinuxSystemdBuilderService>();
     }
 }

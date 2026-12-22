@@ -6,52 +6,91 @@ using GameHost.Games.ProjectZomboid.Console.Extensions;
 using LinuxGameServerManager.Extension;
 using LunaticPanel.Core.Utils.Abstraction.LinuxCommand;
 using LunaticPanel.Core.Utils.Abstraction.IO;
+using GameHost.Games.Lib.Common.Extensions;
 
 namespace GameHost.Games.ProjectZomboid.Console.Services;
 
 internal class ServerControlService : IServerControl
 {
-    private readonly ILinuxGameServerManagerService _linuxGameServerManagerService;
     private readonly IStartParamsHelper _startParamsHelper;
     private readonly IServerModControl _serverModControl;
     private readonly ILinuxCommand _linuxCommand;
     private readonly IAtomicFileSystem _safeFileWriter;
 
-    public ServerControlService(ILinuxGameServerManagerService linuxGameServerManagerService,
+    public ServerControlService(
         IStartParamsHelper startParamsHelper,
-        IServerModControl serverModControl, ILinuxCommand linuxCommand, IAtomicFileSystem safeFileWriter)
+        IServerModControl serverModControl,
+        ILinuxCommand linuxCommand,
+        IAtomicFileSystem safeFileWriter)
     {
-        _linuxGameServerManagerService = linuxGameServerManagerService;
         _startParamsHelper = startParamsHelper;
         _serverModControl = serverModControl;
         _linuxCommand = linuxCommand;
         _safeFileWriter = safeFileWriter;
     }
-    public async Task ConsoleAsync(Func<string, Task> consoleStream, CancellationToken ct = default)
-        => await _linuxGameServerManagerService.ConsoleAsync(BaseInfo.LGSM_SERVER_ID, consoleStream, ct);
+
+    public Task ConsoleAsync(Func<string, Task> consoleStream, CancellationToken ct = default) => Task.CompletedTask;
 
     public async Task RestartAsync(CancellationToken ct = default)
     {
         await EnsureConfigCreated(ct);
         await ApplyStartupParameters(ct);
         await _serverModControl.ProcessModListAsync(ct);
-        await _linuxGameServerManagerService.RestartAsync(BaseInfo.LGSM_SERVER_ID, ct);
+        await _linuxCommand.BuildCommand($"systemctl restart projectzomboid")
+            .ExitCodeFailsWithCoded("RestartGameServerFailedException", "Restart failed, check logs.")
+            .ExecAsync(ct);
     }
     public async Task StartAsync(CancellationToken ct = default)
     {
         await EnsureConfigCreated(ct);
         await ApplyStartupParameters(ct);
         await _serverModControl.ProcessModListAsync(ct);
-        //await _linuxGameServerManagerService.StartAsync(BaseInfo.LGSM_SERVER_ID, ct);
+        await _linuxCommand.BuildCommand($"systemctl start projectzomboid")
+            .ExitCodeFailsWithCoded("StartGameServerFailedException", "Start failed, check logs.")
+            .ExecAsync(ct);
     }
 
     public async Task<ServerStatusResponse> StatusAsync(CancellationToken ct = default)
     {
-        var details = await _linuxGameServerManagerService.DetailsAsync(BaseInfo.LGSM_SERVER_ID, false, ct);
-        return details.ConvertToServerStatus();
+        var status = await _linuxCommand.GetServiceStatus("projectzomboid", ct);
+        // dig -4 +short txt ch whoami.cloudflare @1.1.1.1 | tr -d '"'
+        string? ip = Environment.GetEnvironmentVariable(InstallationConfiguration.IP_PREDEFINED_VARIABLE);
+        if (ip == default)
+            ip = await _linuxCommand.BuildCommand("""dig -4 +short txt ch whoami.cloudflare @1.1.1.1 | tr -d '"'""")
+                    .ExecOutputOrDefaultAsync("??.??.???.???", ct);
+
+        var details = new ServerStatusResponse()
+        {
+            Status = status,
+            ConnectionInfo = new ConnectionInfoResponse()
+            {
+                Address = ip,
+            }
+        };
+
+        // TODO: Get from Configuration File Too
+        var serverPort = new PortInfoResponse()
+        {
+            Name = "Server",
+            Port = await _startParamsHelper.GetStartupValueFor("-port", ct) ?? "-1",
+            Protocol = "TCP"
+        };
+
+        var serverPortUDP = new PortInfoResponse()
+        {
+            Name = "Server",
+            Port = await _startParamsHelper.GetStartupValueFor("-udpport", ct) ?? "-1",
+            Protocol = "UDP"
+        };
+        details.ConnectionInfo.PortInfoResponses.Add(serverPort);
+        details.ConnectionInfo.PortInfoResponses.Add(serverPortUDP);
+        return details;
     }
-    public async Task StopAsync(CancellationToken ct = default)
-        => await _linuxGameServerManagerService.StopAsync(BaseInfo.LGSM_SERVER_ID, ct);
+
+    public Task StopAsync(CancellationToken ct = default)
+        => _linuxCommand.BuildCommand($"systemctl stop projectzomboid")
+            .ExitCodeFailsWithCoded("StopGameServerFailedException", "Stop failed, check logs.")
+            .ExecAsync(ct);
 
     private async Task ApplyStartupParameters(CancellationToken ct = default)
     {

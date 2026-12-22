@@ -51,7 +51,7 @@ internal class SteamCommand : ISteamCommand
     {
         if (_cachedSystemUsername != default && _cachedSystemConfigVdf != default)
         {
-            string localBase = Pathf.CombineReady(Pathf.DirectorySeparatorChar, "home", SteamInfo.USERNAME, ".local", "share", "Steam", "config");
+            string localBase = Pathf.CombineReady(SteamInfo.SteamConfig);
             string localConfigVdf = Pathf.Combine(localBase, "config.vdf");
             string localLoginVdf = Pathf.Combine(localBase, "loginusers.vdf");
             string configVdf = Pathf.Combine(_cachedSystemConfigVdf, "config.vdf");
