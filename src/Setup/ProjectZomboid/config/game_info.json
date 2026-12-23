@@ -82,7 +82,7 @@
     },
     {
       "key": "-port",
-      "label": "Default Port (TCP)",
+      "label": "Default Port (UDP)",
       "description": "Overrides the DefaultPort config option in the INI file.",
       "required": false,
       "defaultValue": 16261,

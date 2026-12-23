@@ -1,4 +1,6 @@
-﻿using LunaticPanel.Core.Utils.Abstraction.LinuxCommand;
+﻿using LunaticPanel.Core.Abstraction.Extensions;
+using LunaticPanel.Core.Utils.Abstraction.LinuxCommand;
+using LunaticPanel.Core.Utils.Abstraction.LinuxCommand.Helper;
 
 namespace GameHost.Games.Lib.Common.Extensions;
 
@@ -22,5 +24,15 @@ public static class HelperCommandExt
             .OrPrintPayload(bool.FalseString);
     }
 
+    public static async Task<string> GetPublicIp(this ILinuxCommand linuxCommand, CancellationToken ct = default)
+    {
+        string? ip = Environment.GetEnvironmentVariable(CommonInfo.IP_PREDEFINED_VARIABLE);
+        if (ip == default)
+            ip = await linuxCommand
+                    .BuildCommand("""dig -4 +short txt ch whoami.cloudflare @1.1.1.1 | tr -d '"'""")
+                    .ExecOutputOrDefaultAsync("??.??.???.???", ct);
+
+        return ip.ClearNewLines().ClearSpaces().CleanFromColorCodes();
+    }
 
 }

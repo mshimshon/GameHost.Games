@@ -20,7 +20,7 @@ internal class ModHelperService : IModHelperService
     {
         _pluginSystemLocation = pluginLocation;
         _pluginUserLocation = pluginLocation;
-        pluginLocation.SetUsername(InstallationConfiguration.USERNAME);
+        pluginLocation.SetUsername(InstallationInfo.USERNAME);
 
     }
 

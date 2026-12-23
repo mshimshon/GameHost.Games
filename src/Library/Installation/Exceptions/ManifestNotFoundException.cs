@@ -2,7 +2,7 @@
 
 public class ManifestNotFoundException : Exception
 {
-    public ManifestNotFoundException() : base($"{InstallationConfiguration.MANIFEST_FILENAME} was not found")
+    public ManifestNotFoundException() : base($"{InstallationInfo.MANIFEST_FILENAME} was not found")
     {
     }
 }

@@ -1,5 +1,6 @@
 using GameHost.Games.Lib.Common.Payloads.Responses;
 using LunaticPanel.Core.Abstraction.Exceptions;
+using LunaticPanel.Core.Abstraction.Extensions;
 using LunaticPanel.Core.Utils.Abstraction.LinuxCommand;
 using System;
 
@@ -12,7 +13,7 @@ public static class LinuxSystemdExt
         string status = await linuxCommand
             .BuildCommand($"systemctl show -p ActiveState --value {serviceName}.service")
             .ExecOutputAsync<string>(ct);
-        status = status.Trim();
+        status = status.Trim().ClearNewLines().ClearSpaces();
         if (status.Equals("active", StringComparison.OrdinalIgnoreCase) || status.Equals("reloading", StringComparison.OrdinalIgnoreCase))
             return ServerStatus.Started;
         else if (status.Equals("inactive", StringComparison.OrdinalIgnoreCase))

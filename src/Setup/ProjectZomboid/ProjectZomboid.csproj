@@ -22,8 +22,6 @@
 
 	<ItemGroup>
 	  <ProjectReference Include="..\..\Library\Installation\Installation.csproj" />
-	  <ProjectReference Include="..\..\Library\LinuxGameServerManager.Extension\LinuxGameServerManager.Extension.csproj" />
-	  <ProjectReference Include="..\..\Library\LinuxGameServerManager\LinuxGameServerManager.csproj" />
 	  <ProjectReference Include="..\..\Library\Steam\Steam.csproj" />
 	</ItemGroup>
 	<ItemGroup>

@@ -1,6 +1,5 @@
 ﻿using GameHost.Games.Lib.Installation;
 using GameHost.Games.Lib.Installation.Payloads.Responses;
-using GameHost.Games.Lib.LinuxGameServerManager;
 using GameHost.Games.Lib.Steam;
 using LunaticPanel.Core.Abstraction.Exceptions;
 using LunaticPanel.Core.Abstraction.Extensions;
@@ -76,7 +75,7 @@ internal class ServerInstallationService : IServerInstallation
         string runner = Pathf.Combine(SteamInfo.SteamAppCommon, "'Project Zomboid Dedicated Server'", "start-server.sh");
         await _linuxSystemdBuilderService
             .SetBinary(runner)
-            .OverrideServiceName("projectzomboid")
+            .OverrideServiceName(BaseInfo.SERVICE_ID)
             .SaveAsync(ct);
 
     }

@@ -18,7 +18,7 @@ internal class MetadataService : IMetadataService
     public MetadataService(IPluginLocation pluginLocation)
     {
         _pluginUserLocation = pluginLocation;
-        _pluginUserLocation.SetUsername(InstallationConfiguration.USERNAME);
+        _pluginUserLocation.SetUsername(InstallationInfo.USERNAME);
         _manifest = LoadManifest();
         _gameInfo = LoadGameInformation();
     }

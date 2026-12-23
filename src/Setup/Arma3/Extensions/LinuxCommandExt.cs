@@ -53,7 +53,7 @@ internal static class LinuxCommandExt
         var resultToWrite = lines.Where(p => p != string.Empty).ToList();
         resultToWrite.AddRange(finishing());
         string content = string.Join('\n', resultToWrite);
-        await safeFileWriter.WriteThenCopyFileAsync(file, content + "\n", ct, $"{BaseInfo.USERNAME}:{BaseInfo.USERNAME}", "640");
+        await safeFileWriter.WriteThenCopyFileAsync(file, content + "\n", ct, $"{BaseInfo.USERNAME}", "640");
 
     }
 }

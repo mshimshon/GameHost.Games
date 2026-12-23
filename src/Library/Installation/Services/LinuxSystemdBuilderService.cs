@@ -1,12 +1,13 @@
 using LunaticPanel.Core.Abstraction.Exceptions;
 using LunaticPanel.Core.Abstraction.Extensions;
+using LunaticPanel.Core.Abstraction.Plugin;
 using LunaticPanel.Core.Utils.Abstraction.IO;
 using LunaticPanel.Core.Utils.Abstraction.LinuxCommand;
 using System;
 using System.Text;
 using System.Xml.Linq;
 
-namespace GameHost.Games.Lib.Installation.Services.Engine;
+namespace GameHost.Games.Lib.Installation.Services;
 
 public sealed class LinuxSystemdBuilderService : ILinuxSystemdBuilderService
 {
@@ -40,11 +41,13 @@ public sealed class LinuxSystemdBuilderService : ILinuxSystemdBuilderService
     private string _execStartArg = "$BIN_ARGS";
     private readonly ILinuxCommand _linuxCommand;
     private readonly IAtomicFileSystem _atomicFileSystem;
+    private readonly IPluginLocation _pluginLocation;
 
-    public LinuxSystemdBuilderService(ILinuxCommand linuxCommand, IAtomicFileSystem atomicFileSystem)
+    public LinuxSystemdBuilderService(ILinuxCommand linuxCommand, IAtomicFileSystem atomicFileSystem, IPluginLocation pluginLocation)
     {
         _linuxCommand = linuxCommand;
         _atomicFileSystem = atomicFileSystem;
+        _pluginLocation = pluginLocation;
     }
 
     public ILinuxSystemdBuilderService SetBinary(string bin, string overrideBinArg = "$BIN_ARGS")
@@ -73,7 +76,13 @@ public sealed class LinuxSystemdBuilderService : ILinuxSystemdBuilderService
         if (_workingDirectory == default)
             _workingDirectory = Path.GetDirectoryName(_execStart);
 
-        var pathToLog = Pathf.CombineReady(Pathf.DirectorySeparatorChar, "var", "lib", "lunaticpanel", "plugins", "gamehost", "logs");
+        var pathToEnvironmentFile = _pluginLocation.GetConfigFor(InstallationInfo.PLUGIN_MODULE_NAME, $"{_serverName}.env");
+        if (!File.Exists(pathToEnvironmentFile))
+            await _linuxCommand.BuildCommand($"install -o {InstallationInfo.USERNAME} -m 644 /dev/null {pathToEnvironmentFile}")
+                .ExitCodeFailsWithCoded("EnvrionmentFileCreationException", "Failed to create environment file.")
+                .ExecAsync(ct);
+
+        var pathToLog = _pluginLocation.GetAppDataBase(InstallationInfo.PLUGIN_MODULE_NAME, "logs");
         var tmpLog = Pathf.CombineReadyFile([Pathf.DirectorySeparatorChar, "tmp", "gamehost", "logs"], $"{_serverName}.log");
 
         StringBuilder _service = new StringBuilder();
@@ -84,7 +93,7 @@ public sealed class LinuxSystemdBuilderService : ILinuxSystemdBuilderService
 
         _service.AppendLine($"[Service]");
         _service.AppendLine($"Type=simple");
-        _service.AppendLine($"User=lgsm");
+        _service.AppendLine($"User={InstallationInfo.USERNAME}");
         _service.AppendLine($"WorkingDirectory={_workingDirectory}");
         _service.AppendLine($"ExecStartPre=/bin/mkdir -p /tmp/gamehost/logs");
         _service.AppendLine($"ExecStart={_execStart} {_execStartArg}");
@@ -94,6 +103,7 @@ public sealed class LinuxSystemdBuilderService : ILinuxSystemdBuilderService
         _service.AppendLine($"Restart=on-failure");
         _service.AppendLine($"RestartSec=10");
         _service.AppendLine($"TimeoutStopSec=60");
+        _service.AppendLine($"EnvironmentFile={pathToEnvironmentFile}");
         _service.AppendLine($"LimitNOFILE=65536");
 
         _service.AppendLine($"[Install]");
@@ -104,10 +114,6 @@ public sealed class LinuxSystemdBuilderService : ILinuxSystemdBuilderService
 
         await _linuxCommand.BuildCommand("systemctl daemon-reload")
             .ExitCodeFailsWithCoded("DaemonReloadFailedException", "Failed to reload daemon.")
-            .ExecAsync(ct);
-
-        await _linuxCommand.BuildCommand($"systemctl enable {_serverName}.service")
-            .ExitCodeFailsWithCoded("SystemdEnableFailedException", "Failed to enabled.")
             .ExecAsync(ct);
 
     }

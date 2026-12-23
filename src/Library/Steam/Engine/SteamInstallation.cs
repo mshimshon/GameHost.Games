@@ -38,7 +38,7 @@ internal class SteamInstallation : ISteamInstallation
         await DownloadSteamAsync(ct);
         await ArchiveUtilityExt.ExtractTo(_downloadTarget, _installTarget, ArchiveType.TarGz);
         await _linuxCommand
-            .BuildCommand($" chown -R {SteamInfo.USERNAME} {_installTarget}")
+            .BuildCommand($"chown -R {SteamInfo.USERNAME} {_installTarget}")
             .AndCommand($"chmod -R ug+rwX {_installTarget}")
             .ExitCodeFailsWithCoded("SetOwnershipFailed", "Failed to set ownership of the steam folder.")
             .ExecAsync(ct);

@@ -26,7 +26,7 @@ internal class StartParamsHelper : IStartParamsHelper
         _pluginSystemLocation = pluginLocation;
         _metadataService = metadataService;
         _pluginUserLocation = pluginLocation;
-        pluginLocation.SetUsername(InstallationConfiguration.USERNAME);
+        pluginLocation.SetUsername(InstallationInfo.USERNAME);
 
     }
 
@@ -94,8 +94,8 @@ internal class StartParamsHelper : IStartParamsHelper
         if (_defCachedStartupParams != default) return _defCachedStartupParams;
         var result = await _metadataService.GetGameInfoAsync(ct);
         if (result == default) return new List<GameStartupParameterResponse>();
-        _defCachedStartupParams = result.Parameters;
-        return result.Parameters;
+        _defCachedStartupParams = result.StartupParameters;
+        return result.StartupParameters;
     }
 
     public async Task<string?> GetStartupValueFor(string key, CancellationToken ct = default)

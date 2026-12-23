@@ -2,8 +2,6 @@
   <Folder Name="/Games/" />
   <Folder Name="/Games/Library/">
     <Project Path="Library/Installation/Installation.csproj" />
-    <Project Path="Library/LinuxGameServerManager.Extension/LinuxGameServerManager.Extension.csproj" />
-    <Project Path="Library/LinuxGameServerManager/LinuxGameServerManager.csproj" />
     <Project Path="Library/Steam/Steam.csproj" />
   </Folder>
   <Folder Name="/Games/Setup/" />

@@ -14,9 +14,9 @@ public static class RuntimeExt
     private static async Task<bool> HasPreRequisite(this IServiceProvider sp, CancellationToken ct)
     {
         var commandService = sp.GetRequiredService<ILinuxCommand>();
-        var pass = await commandService.CheckUsernameExistCommand(InstallationConfiguration.USERNAME).ExecPayloadAsync<bool>(ct);
+        var pass = await commandService.CheckUsernameExistCommand(InstallationInfo.USERNAME).ExecPayloadAsync<bool>(ct);
         if (!pass) return false;
-        pass = await commandService.CheckDependencyCommand(InstallationConfiguration.SystemDependencies).ExecPayloadAsync<bool>(ct);
+        pass = await commandService.CheckDependencyCommand(InstallationInfo.SystemDependencies).ExecPayloadAsync<bool>(ct);
         if (!pass) return false;
         return pass;
     }
