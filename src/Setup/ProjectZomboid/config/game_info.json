@@ -72,7 +72,8 @@
       "type": "string",
       "label": "Admin Password",
       "description": "Set the default admin user's password automatically, bypassing the prompt if the default admin user is not found.",
-      "required": false,
+      "defaultValue": "admin_granted",
+      "required": true,
       "editable": true,
       "validation": {
         "minLength": 8,

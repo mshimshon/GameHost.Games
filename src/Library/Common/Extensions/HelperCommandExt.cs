@@ -24,6 +24,15 @@ public static class HelperCommandExt
             .OrPrintPayload(bool.FalseString);
     }
 
+    public static LinuxCommandBuilderContext FixPermissions(this ILinuxCommand linuxCommand, string chown, string chmod, string folder, bool recursive = false)
+    {
+        return linuxCommand
+        .BuildCommand($"chown{(recursive ? " -R" : "")} {chown} {folder}")
+        .AndCommand($"chmod{(recursive ? " -R" : "")} {chmod} {folder}")
+        .ExitCodeFailsWithCoded("PermissionFixFailed", $"Failed to fix permissions {chown} or {chmod} on folder {folder}.");
+    }
+
+
     public static async Task<string> GetPublicIp(this ILinuxCommand linuxCommand, CancellationToken ct = default)
     {
         string? ip = Environment.GetEnvironmentVariable(CommonInfo.IP_PREDEFINED_VARIABLE);

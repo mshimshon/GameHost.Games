@@ -4,6 +4,7 @@ using GameHost.Games.Lib.Steam;
 using LunaticPanel.Core.Abstraction.Exceptions;
 using LunaticPanel.Core.Abstraction.Extensions;
 using LunaticPanel.Core.Abstraction.Plugin;
+using LunaticPanel.Core.Utils.Abstraction.LinuxCommand;
 
 namespace GameHost.Games.ProjectZomboid.Console.Services;
 
@@ -14,18 +15,20 @@ internal class ServerInstallationService : IServerInstallation
     private readonly IDistroDependencyFileService _distroDependencyFileService;
     private readonly IPluginSystemLocation _pluginSystemLocation;
     private readonly ILinuxSystemdBuilderService _linuxSystemdBuilderService;
+    private readonly ILinuxCommand _linuxCommand;
     private readonly IPluginUserLocation _pluginUserLocation;
     public ServerInstallationService(ISteamInstallation steamInstallation,
         ISteamCommand steamCommand,
         IDistroDependencyFileService distroDependencyFileService,
         IPluginLocation pluginLocation,
-        ILinuxSystemdBuilderService linuxSystemdBuilderService)
+        ILinuxSystemdBuilderService linuxSystemdBuilderService, ILinuxCommand linuxCommand)
     {
         _steamInstallation = steamInstallation;
         _steamCommand = steamCommand;
         _distroDependencyFileService = distroDependencyFileService;
         _pluginSystemLocation = pluginLocation;
         _linuxSystemdBuilderService = linuxSystemdBuilderService;
+        _linuxCommand = linuxCommand;
         _pluginUserLocation = pluginLocation;
         _pluginUserLocation.SetUsername(BaseInfo.USERNAME);
     }
@@ -48,10 +51,22 @@ internal class ServerInstallationService : IServerInstallation
 
     public async Task<VersionResponse?> GetVersionAsync(CancellationToken ct = default)
     {
-        var result = await _steamCommand.IsAppInstalledAsync(BaseInfo.STEAM_APPID, ct);
-        VersionResponse? payload = default;
-        if (result != default)
-            payload = new(result);
+        var logPath = Pathf.Combine(Pathf.DirectorySeparatorChar, "tmp", "gamehost", "logs", $"pzserver.log");
+        var logDir = _pluginUserLocation.GetUserConfigBase(InstallationInfo.PLUGIN_MODULE_NAME, ["logs"]);
+        var gameVersion = await _linuxCommand
+            .BuildCommand(""""v=$(sed -n 's/.*version=\([^[:space:]]*\).*/\1/p' '"""" + logPath + """"' 2>/dev/null | head -1); echo "${v:-NF}" """")
+            .PatchInStdOutAsPayload()
+            .AutoCleanConsoleStream()
+            .ExitCodeFailsWithCoded("FailedToCheckProjectZomboidVersion", "Failed to read Project Zomboid version from log.")
+            .ExecPayloadAsync<string>(ct);
+        if (gameVersion.Equals("NF", StringComparison.OrdinalIgnoreCase))
+            gameVersion = await _linuxCommand
+                .BuildCommand(""""f=$(ls -1t '"""" + logDir + """"'/pzserver-[0-9]*.log 2>/dev/null | head -1); v=$([ -n "$f" ] && sed -n 's/.*version=\([^[:space:]]*\).*/\1/p' "$f" 2>/dev/null | head -1); echo "${v:-NF}" """")
+                .PatchInStdOutAsPayload()
+                .AutoCleanConsoleStream()
+                .ExitCodeFailsWithCoded("FailedToCheckProjectZomboidVersion", "Failed to read Project Zomboid version from archived logs.")
+                .ExecPayloadAsync<string>(ct);
+        VersionResponse? payload = new($"{gameVersion} (from Last Active)");
         return payload;
     }
 

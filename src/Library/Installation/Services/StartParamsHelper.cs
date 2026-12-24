@@ -114,39 +114,38 @@ internal class StartParamsHelper : IStartParamsHelper
     }
 
 
+    private string ConvertKeyValueInline(GameStartupParameterResponse definition, string value)
+    {
+        string output = definition.Key;
+        if (definition.Separator != default)
+            output += definition.Separator;
+        else
+            output += " ";
 
+        if (definition.Wrapper != default)
+            output += $"{definition.Wrapper}{value}{definition.Wrapper}";
+        else
+            output += value;
+        return output;
+    }
     private string? ConvertStartupParamToInlineString(GameStartupParameterResponse definition, UserStartupParameterResponse? userDefined = default, HostStartupParameterResponse? hostDefined = default)
     {
         var targetValue = hostDefined?.ForcedValue ?? userDefined?.Value ?? hostDefined?.DefaultValue ?? definition.DefaultValue;
         if (targetValue == default) return default;
+        if (!definition.Required && hostDefined?.ForcedValue == default && userDefined?.Value == default && hostDefined?.DefaultValue == default)
+            return default;
+
         var def = definition.Type;
-        if (def == "bool")
-            if (bool.TryParse(targetValue, out bool value) && value)
-                return $"{definition.Key}";
-            else
-                return default;
-        else if (def == "bool_E")
-            if (bool.TryParse(targetValue, out bool value))
-                return $"{definition.Key}={value}";
-            else
-                return default;
-        else if (def == "bool_S")
-            if (bool.TryParse(targetValue, out bool value))
-                return $"{definition.Key}=\\\"{value}\\\"";
-            else
-                return default;
-        else if (def == "integer" || def == "list_int")
-            if (int.TryParse(targetValue, out int value))
-                return $"{definition.Key}={value}";
-            else
-                return default;
-        else if (def == "list_decimal" || def == "decimal")
-            if (double.TryParse(targetValue, out double value))
-                return $"{definition.Key}={value}";
-            else
-                return default;
+        if (def == "bool" && bool.TryParse(targetValue, out bool active) && active)
+            return $"{definition.Key}";
+        else if (def == "bool_E" || def == "bool_S" && bool.TryParse(targetValue, out _))
+            return ConvertKeyValueInline(definition, targetValue);
+        else if (def == "integer" || def == "list_int" && int.TryParse(targetValue, out _))
+            return ConvertKeyValueInline(definition, targetValue);
+        else if (def == "list_decimal" || def == "decimal" && double.TryParse(targetValue, out _))
+            return ConvertKeyValueInline(definition, targetValue);
         else if (def == "string" || def == "list_str")
-            return $"{definition.Key}=\\\"{targetValue}\\\"";
+            return ConvertKeyValueInline(definition, targetValue);
         else
             return default;
     }

@@ -284,34 +284,41 @@ internal class SteamCommand : ISteamCommand
             .AppInfo(appid, true)
             .Login()
             .Quit();
-        var result = await _linuxCommand
-        .BuildCommand($"{command.Compile()} ")
-        .PatchInAllPipesCommand("""awk '/branches/{in_b=1;next} in_b&&/{/{d++;next} in_b&&/}/{d--;if(d==0)exit;next} in_b&&d==1{gsub(/"/,"",$1);out=(out?out";":"")$1} END{print out}'""")
-        .PatchInStdOutAsPayload()
-        .AsUser(SteamInfo.USERNAME)
-        .AutoCleanConsoleStream()
-        .ExitCodeFailsWithCoded("SteamCmdCannotGetBranches", "Couldn't get the steam branches for the server.")
-        .ExecPayloadAsync<string>(ct);
-        var branches = result.Split(';');
+        var acfPath = Pathf.CombineReadyFile([Pathf.DirectorySeparatorChar, "home", SteamInfo.USERNAME, "Steam", "steamapps"], $"appmanifest_{appid}.acf");
+        var branchInfo = await ExtractBranches(acfPath).ExecPayloadAsync<string>(ct);
+        var branches = await UpdateBranchAvailable(branchInfo, ct);
+        return branches.Select(p => p.Key).ToArray();
+    }
 
-        // Update the gameinfo file with latest available branches.
+    private async Task<Dictionary<string, string>> UpdateBranchAvailable(string branches, CancellationToken ct = default)
+    {
+        var branchUpdate = branches.Trim().Split(';', StringSplitOptions.RemoveEmptyEntries)
+            .Select(x => x.Split(':'))
+            .Where(p => p.Length == 2)
+            .ToDictionary(p => p[0], p => p[1], StringComparer.OrdinalIgnoreCase);
         string gameInfoFile = Pathf.Combine(Environment.CurrentDirectory, "config", "game_info.json");
         await _atomicFileSystem.WriteAtomicAsync(gameInfoFile, content =>
         {
             JsonNode node = JsonNode.Parse(content)!;
             var jsonArray = new JsonArray();
-            foreach (var branch in branches)
-                jsonArray.Add(branch);
+            foreach (var branch in branchUpdate)
+                jsonArray.Add(branch.Key);
             node["SteamBranch"] = jsonArray;
             return node.ToJsonString(JsonCommonExt.Options);
         }, ct, "lgsm", "0655");
-
-        return branches;
+        return branchUpdate;
     }
-
+    private LinuxCommandBuilderContext ExtractBranches(string file)
+        => _linuxCommand
+            .BuildCommand($"f={file};" + """[ -s "$f" ] && out=$(awk '/"branches"/{in_b=1; next} in_b && /"privatebranches"/{exit} in_b && /^[[:space:]]*"[^"]+"[[:space:]]*$/{gsub(/["[:space:]]/,""); b=$0} in_b && /"buildid"/{gsub(/["[:space:]]/,""); sub(/^buildid/,""); print b":"$0}' "$f" | paste -sd ';' -) && [ -n "$out" ]""")
+            .AndCommand("""echo "$out" """)
+            .PatchInStdOutAsPayload()
+            .AutoCleanConsoleStream()
+            .ExitCodeFailsWithCoded("SteamBranchesFailures", "Steam Command Failed to extract steam branches.");
     public async Task<bool> IsUpdateAvailableAsync(string appid, CancellationToken ct)
     {
-        var acfPath = Pathf.CombineReady(Pathf.DirectorySeparatorChar, "home", SteamInfo.USERNAME, ".local", "share", "Steam", "steamapps", $"appmanifest_{appid}.acf");
+        //TODO: Fix Broken Returns Missing on failure to check update.
+        var acfPath = Pathf.CombineReadyFile([Pathf.DirectorySeparatorChar, "home", SteamInfo.USERNAME, "Steam", "steamapps"], $"appmanifest_{appid}.acf");
         var updateInfoCommand = CommandBuilder.Create(_steamBin)
             .AppInfo(appid, true)
             .Login()
@@ -327,8 +334,9 @@ internal class SteamCommand : ISteamCommand
         var outputFileTmp = Path.GetTempFileName();
         await _atomicFileSystem.WriteAtomicAsync(outputFileTmp, localInfo.StandardOutput, ct);
         var updateInfo = await _linuxCommand
-            .BuildCommand(@"awk '/""buildid""/{b=$2} /""StateFlags""/{s=$2} /""BetaKey""/{k=$2} END{gsub(/""/,""""); if(!b || s!=""4"") print ""MISSING""; else print (k?k:""public"")"":""b}' """ + outputFileTmp + @""" 2>/dev/null")
-            .OrCommand("echo MISSING")
+            .BuildCommand($"f={outputFileTmp};" + """b=$(sed -n 's/.*"buildid"[^0-9]*\([0-9]\+\).*/\1/p' "$f"|head -1); s=$(sed -n 's/.*"StateFlags"[^0-9]*\([0-9]\+\).*/\1/p' "$f"|head -1); k=$(sed -n 's/.*"BetaKey"[^"]*"\([^"]*\)".*/\1/p' "$f"|head -1); { [ -z "$b" ] || { [ -n "$s" ] && [ "$s" != 4 ]; }; }""")
+            .AndCommand("echo MISSING")
+            .OrCommand("""echo "${k:-public}:$b" """)
             .PatchInStdOutAsPayload()
             .AutoCleanConsoleStream()
             .ExitCodeFailsWithCoded("SteamBranchesFailures", "Failed to extract steam app update info.")
@@ -336,36 +344,24 @@ internal class SteamCommand : ISteamCommand
 
         updateInfo = updateInfo?.Trim();
         if (string.IsNullOrEmpty(updateInfo) || updateInfo == "MISSING")
-            return true;
+            throw new HostCodedException("GetUpdateDataFailedException", "Failed to fetch update data.");
 
         var localParts = updateInfo.Split(':');
         var activeBranch = localParts[0];
         var localBuildId = localParts[1];
 
-        var branchInfo = await _linuxCommand
-            .BuildCommand("""awk '/"branches"/{in_b=1; next} in_b && /"privatebranches"/{exit} in_b && /^[[:space:]]*"[^"]+"[[:space:]]*$/{gsub(/["[:space:]]/,""); b=$0} in_b && /"buildid"/{gsub(/["[:space:]]/,""); sub(/^buildid/,""); print b":"$0}' """ + outputFileTmp + """ | paste -sd ';' -""")
-            .PatchInStdOutAsPayload()
-            .AutoCleanConsoleStream()
-            .ExitCodeFailsWithCoded("SteamBranchesFailures", "Steam Command Failed to extract steam branches.")
-            .ExecPayloadAsync<string>(ct);
-
-
+        var branchInfo = await ExtractBranches(outputFileTmp).ExecPayloadAsync<string>(ct);
         if (string.IsNullOrWhiteSpace(branchInfo))
             return false;
-
-        var remoteBranches = branchInfo.Trim().Split(';', StringSplitOptions.RemoveEmptyEntries)
-            .Select(x => x.Split(':'))
-            .Where(p => p.Length == 2)
-            .ToDictionary(p => p[0], p => p[1], StringComparer.OrdinalIgnoreCase);
-
+        var remoteBranches = await UpdateBranchAvailable(branchInfo, ct);
         return remoteBranches.TryGetValue(activeBranch, out var remoteBuildId) && remoteBuildId != localBuildId;
     }
 
     public async Task<string?> IsAppInstalledAsync(string appid, CancellationToken ct = default)
     {
-        var acfPath = Pathf.CombineReady(Pathf.DirectorySeparatorChar, "home", SteamInfo.USERNAME, ".local", "share", "Steam", "steamapps", $"appmanifest_{appid}.acf");
+        var acfPath = Pathf.CombineReadyFile([Pathf.DirectorySeparatorChar, "home", SteamInfo.USERNAME, "Steam", "steamapps"], $"appmanifest_{appid}.acf");
         var buildId = await _linuxCommand
-            .BuildCommand(""""awk -F'"' '/"buildid"/{b=$4} /"StateFlags"/{s=$4} END{if(b && s=="4") print b}' """" + acfPath + """" 2>/dev/null"""")
+            .BuildCommand(""""awk -F'"' '/"buildid"/{b=$4} /"StateFlags"/{s=$4} /"BetaKey"/{if($4!="") k=$4} END{if(b && s=="4") print (k?k:"public")":"b}' """" + acfPath + """" 2>/dev/null"""")
             .PatchInStdOutAsPayload()
             .AsUser(SteamInfo.USERNAME)
             .AutoCleanConsoleStream()

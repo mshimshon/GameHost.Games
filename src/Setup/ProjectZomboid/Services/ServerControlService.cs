@@ -29,7 +29,8 @@ internal class ServerControlService : IServerControl
         _linuxCommand = linuxCommand;
         _safeFileWriter = safeFileWriter;
         _pluginLocation = pluginLocation;
-        _serviceEnvironmentFile = _pluginLocation.GetConfigFor(InstallationInfo.PLUGIN_MODULE_NAME, $"{BaseInfo.SERVICE_ID}.env");
+        _pluginLocation.SetUsername(BaseInfo.USERNAME);
+        _serviceEnvironmentFile = _pluginLocation.GetUserConfigFor(InstallationInfo.PLUGIN_MODULE_NAME, $"{BaseInfo.SERVICE_ID}.env");
     }
 
     public Task ConsoleAsync(Func<string, Task> consoleStream, CancellationToken ct = default) => Task.CompletedTask;
@@ -95,16 +96,6 @@ internal class ServerControlService : IServerControl
     {
         // TODO: We need more information such as wrapper and seperator for special cases like PZ -Xmx="2048M" -> -Xmx2048M some args requires = others not
         var startup = await _startParamsHelper.GetStartupParametersAsync(ct);
-
-        if (string.IsNullOrWhiteSpace(startup))
-        {
-
-            await _linuxCommand.WriteIntoConfigFile(new()
-            {
-                {BaseInfo.SERVICE_STARTUP_ARG_VAR, $"\"-servername {BaseInfo.SERVICE_ID}\"" },
-            }, _serviceEnvironmentFile, _safeFileWriter, ct);
-            return;
-        }
         await _linuxCommand.WriteIntoConfigFile(new()
             {
                 { BaseInfo.SERVICE_STARTUP_ARG_VAR, $"\"{startup}\"" }

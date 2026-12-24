@@ -1,3 +1,4 @@
+using GameHost.Games.Lib.Common.Extensions;
 using LunaticPanel.Core.Abstraction.Exceptions;
 using LunaticPanel.Core.Abstraction.Extensions;
 using LunaticPanel.Core.Abstraction.Plugin;
@@ -48,6 +49,7 @@ public sealed class LinuxSystemdBuilderService : ILinuxSystemdBuilderService
         _linuxCommand = linuxCommand;
         _atomicFileSystem = atomicFileSystem;
         _pluginLocation = pluginLocation;
+        _pluginLocation.SetUsername(InstallationInfo.USERNAME);
     }
 
     public ILinuxSystemdBuilderService SetBinary(string bin, string overrideBinArg = "$BIN_ARGS")
@@ -76,14 +78,14 @@ public sealed class LinuxSystemdBuilderService : ILinuxSystemdBuilderService
         if (_workingDirectory == default)
             _workingDirectory = Path.GetDirectoryName(_execStart);
 
-        var pathToEnvironmentFile = _pluginLocation.GetConfigFor(InstallationInfo.PLUGIN_MODULE_NAME, $"{_serverName}.env");
+        var pathToEnvironmentFile = _pluginLocation.GetUserConfigFor(InstallationInfo.PLUGIN_MODULE_NAME, $"{_serverName}.env");
         if (!File.Exists(pathToEnvironmentFile))
-            await _linuxCommand.BuildCommand($"install -o {InstallationInfo.USERNAME} -m 644 /dev/null {pathToEnvironmentFile}")
-                .ExitCodeFailsWithCoded("EnvrionmentFileCreationException", "Failed to create environment file.")
-                .ExecAsync(ct);
-
-        var pathToLog = _pluginLocation.GetAppDataBase(InstallationInfo.PLUGIN_MODULE_NAME, "logs");
+            File.Create(pathToEnvironmentFile);
+        var userHomeRoot = Pathf.Combine(Pathf.DirectorySeparatorChar, "home", InstallationInfo.USERNAME);
+        var pathToLog = _pluginLocation.GetUserConfigBase(InstallationInfo.PLUGIN_MODULE_NAME, ["logs"]);
+        await _linuxCommand.FixPermissions(InstallationInfo.USERNAME, "u+rwX", userHomeRoot, true).ExecAsync(ct);
         var tmpLog = Pathf.CombineReadyFile([Pathf.DirectorySeparatorChar, "tmp", "gamehost", "logs"], $"{_serverName}.log");
+        await _linuxCommand.FixPermissions(InstallationInfo.USERNAME, "u+rwX", userHomeRoot).ExecAsync(ct);
 
         StringBuilder _service = new StringBuilder();
         _service.AppendLine($"[Unit]");
@@ -94,15 +96,15 @@ public sealed class LinuxSystemdBuilderService : ILinuxSystemdBuilderService
         _service.AppendLine($"[Service]");
         _service.AppendLine($"Type=simple");
         _service.AppendLine($"User={InstallationInfo.USERNAME}");
-        _service.AppendLine($"WorkingDirectory={_workingDirectory}");
+        if (_workingDirectory != default)
+            _service.AppendLine($"WorkingDirectory={_workingDirectory.Replace("'", string.Empty)}");
         _service.AppendLine($"ExecStartPre=/bin/mkdir -p /tmp/gamehost/logs");
         _service.AppendLine($"ExecStart={_execStart} {_execStartArg}");
         _service.AppendLine($"StandardOutput=file:{tmpLog} ");
         _service.AppendLine($"StandardError=inherit");
         _service.AppendLine($"ExecStopPost=/bin/sh -c '[ -s {tmpLog} ] && mv {tmpLog} {pathToLog}/{_serverName}-$(date +%%Y-%%m-%%d_%%H-%%M-%%S).log || true'");
-        _service.AppendLine($"Restart=on-failure");
-        _service.AppendLine($"RestartSec=10");
-        _service.AppendLine($"TimeoutStopSec=60");
+        _service.AppendLine("Restart=no");
+        _service.AppendLine("TimeoutStopSec=60");
         _service.AppendLine($"EnvironmentFile={pathToEnvironmentFile}");
         _service.AppendLine($"LimitNOFILE=65536");
 

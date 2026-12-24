@@ -15,6 +15,8 @@ public sealed class GameStartupParameterResponse
 
     [JsonConverter(typeof(JsonAlwaysStringConverter))]
     public string? DefaultValue { get; init; }
+    public string? Separator { get; init; }
+    public string? Wrapper { get; init; }
     public ValidationResponse? Validation { get; init; }
     public RelatedToResponse? RelatedTo { get; init; }
     public string Category { get; init; } = default!;
