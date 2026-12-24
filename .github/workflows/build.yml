@@ -36,11 +36,15 @@ jobs:
         id: target
         shell: bash
         run: |
-          MSG="${{ github.event.head_commit.message || github.event.workflow_run.head_commit.message }}"
-          if [[ "$MSG" == *"release~"* ]]; then
-            echo "channel=release" >> "$GITHUB_OUTPUT"
+          if [ "${{ github.event_name }}" == "workflow_dispatch" ]; then
+            echo "channel=${{ inputs.channel }}" >> "$GITHUB_OUTPUT"
           else
-            echo "channel=preview" >> "$GITHUB_OUTPUT"
+            MSG="${{ github.event.head_commit.message || github.event.workflow_run.head_commit.message }}"
+            if [[ "$MSG" == *"release~"* ]]; then
+              echo "channel=release" >> "$GITHUB_OUTPUT"
+            else
+              echo "channel=preview" >> "$GITHUB_OUTPUT"
+            fi
           fi
       - name: Checkout Code
         uses: actions/checkout@v4
