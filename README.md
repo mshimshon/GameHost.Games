@@ -1,18 +1,19 @@
 ## What is this?
 
-This is CLI projects for every supported game servers for the [Lunatic Panel](https://github.com/mshimshon/LunaticPanel/) Plugin [GameHost](https://github.com/mshimshon/GameHost/) but it also work independently just like [LinuxGMS](https://linuxgsm.com/) does.
+A collection of CLI projects for installing and controlling game servers, one per supported game.
 
-These projects are standarizing API for installing and controlling lifecycle of game servers MODS and config file included so the plugin can use a standard method of communication with those CLI.
+Each project standardizes an API for managing the full lifecycle of a game server: installation, configuration, MODs, and runtime control. Every CLI can run entirely standalone via regular console commands or bash scripts, designed with automation in mind and using [LunaticPanel](https://github.com/mshimshon/LunaticPanel) Core Libaries.
 
-They can entirely run as standalone via regular console command or bash scripts by design for Automation itself.
-The console also create any game server under username lgsm and policy is one container = one server it cannot handle multiple instances.
+Servers are created under the `lgsm` user account, following a one-container-per-server policy — a single instance per container, you must not using multiple CLI on the same container and expect server to run smoothly you will most likely break apart.
 
-Most of the consoles are wrapping [LinuxGMS](https://linuxgsm.com/) in the background whenever available, no need to reinvent the wheel there.
+Most CLIs wrap [SteamCMD](https://steam.com/) under the hood whenever it's available.
 
 ## Documentation
-Full documentation will be provided soon
+Full documentation will be provided soon (Commands, GameInfo, How to Setup Project and Implement the API).
+
+## Recommendation
+For the best experience, use [GameHost](https://gamehost.asylumfoundation.com), a purpose-built product that leverages these CLIs for seamless game server management.
 
 ## LICENSE
-Every CLI is MIT licensed and will remain MIT forever do whatever you need with it.
+Every CLI is MIT licensed and will remain MIT forever, do whatever you need with it.
 
-please note the [GameHost](https://github.com/mshimshon/GameHost/) plugin is NOT MIT therefore if used through the plugin it is bound by its license. 
