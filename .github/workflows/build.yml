@@ -26,6 +26,8 @@ jobs:
       id-token: write
       contents: read
     if: |
+          github.event_name == 'workflow_dispatch'
+          ||
           contains(github.event.head_commit.message || github.event.workflow_run.head_commit.message, 'release~')
           ||
           contains(github.event.head_commit.message || github.event.workflow_run.head_commit.message, 'preview~')
