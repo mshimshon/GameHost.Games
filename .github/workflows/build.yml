@@ -10,9 +10,8 @@ on:
         description: 'Select target channel'
         required: true
         type: choice
-        default: 'preview'
+        default: 'release'
         options:
-          - preview
           - release
 concurrency:
   group: deploy-${{ github.sha }}
