@@ -27,13 +27,17 @@ if [ ! -d "$WORKSPACE/src/Setup" ]; then
   exit 1
 fi
 
-allProjects="$(find "$WORKSPACE/src/Setup" -mindepth 2 -maxdepth 2 -name '*.csproj' | sort)"
+# Folders under src/Setup that are part of the release compilation
+setupProjects=("ProjectZomboid")
 manifestsArray="[]"
 found_manifests=false
-for csproj in $allProjects; do
-  projDir="$(dirname "$csproj")"
-  filename=$(basename "$csproj")
-  name="${filename%.csproj}"
+for name in "${setupProjects[@]}"; do
+  projDir="$WORKSPACE/src/Setup/$name"
+  csproj="$projDir/$name.csproj"
+  [ -f "$csproj" ] || {
+    echo "::error::Project file $csproj does not exist"
+    exit 1
+  }
   [ -f "$projDir/config/manifest.json" ] || {
     echo "::error::$projDir/config/manifest.json must be present"
     exit 1
