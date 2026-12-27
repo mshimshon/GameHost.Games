@@ -14,7 +14,7 @@ public static class MetadataFileExt
     {
         // string gameInfoFile = _pluginUserLocation.
         //     GetUserBashFor(LinuxGameServerKeys.MODULE_NAME, [BaseInfo.SERVER_CONTROL, BaseInfo.SERVER_CONTROL_CONFIG], BaseInfo.GAME_INFO_FILENAME);
-        string gameInfoFile = Pathf.Combine(Environment.CurrentDirectory, "config", "game_info.json");
+        string gameInfoFile = Pathf.Combine(AppContext.BaseDirectory, "config", "game_info.json");
         if (!File.Exists(gameInfoFile))
             throw new HostCodedException("GameInfoJsonNotFound", "game_info.json not found in config directory.");
         try
@@ -37,7 +37,7 @@ public static class MetadataFileExt
     {
         try
         {
-            string gameInfoFile = Pathf.CombineReadyFile([Environment.CurrentDirectory, "config"], "game_info.json");
+            string gameInfoFile = Pathf.CombineReadyFile([AppContext.BaseDirectory, "config"], "game_info.json");
             var value = JsonSerializer.Serialize(gameInfoResponse, JsonCommonExt.Options);
             await atomicFileSystem.WriteAtomicAsync(gameInfoFile, value);
         }

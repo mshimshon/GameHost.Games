@@ -24,9 +24,9 @@ internal class MetadataService : IMetadataService
     }
     private ManifestResponse LoadManifest()
     {
-        // string manifestFile = _pluginUserLocation.
+        // string manifestFile = _pluginUserLocation. MANIFEST_FILENAME
         //     GetUserBashFor(LinuxGameServerKeys.MODULE_NAME, [BaseInfo.SERVER_CONTROL, BaseInfo.SERVER_CONTROL_CONFIG], BaseInfo.MANIFEST_FILENAME);
-        string manifestFile = Pathf.Combine(Environment.CurrentDirectory, "config", "manifest.json");
+        string manifestFile = Pathf.Combine(AppContext.BaseDirectory, "config", InstallationInfo.MANIFEST_FILENAME);
         CrazyReportConsole.ReportHighlight($"{manifestFile}");
         if (!File.Exists(manifestFile)) throw new ManifestNotFoundException();
         try
@@ -48,7 +48,7 @@ internal class MetadataService : IMetadataService
     {
         // string gameInfoFile = _pluginUserLocation.
         //     GetUserBashFor(LinuxGameServerKeys.MODULE_NAME, [BaseInfo.SERVER_CONTROL, BaseInfo.SERVER_CONTROL_CONFIG], BaseInfo.GAME_INFO_FILENAME);
-        string gameInfoFile = Pathf.Combine(Environment.CurrentDirectory, "config", "game_info.json");
+        string gameInfoFile = Pathf.Combine(AppContext.BaseDirectory, "config", "game_info.json");
         if (!File.Exists(gameInfoFile)) throw new GameInfoNotFoundException();
         try
         {

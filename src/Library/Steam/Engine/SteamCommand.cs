@@ -296,7 +296,7 @@ internal class SteamCommand : ISteamCommand
             .Select(x => x.Split(':'))
             .Where(p => p.Length == 2)
             .ToDictionary(p => p[0], p => p[1], StringComparer.OrdinalIgnoreCase);
-        string gameInfoFile = Pathf.Combine(Environment.CurrentDirectory, "config", "game_info.json");
+        string gameInfoFile = Pathf.Combine(AppContext.BaseDirectory, "config", "game_info.json");
         await _atomicFileSystem.WriteAtomicAsync(gameInfoFile, content =>
         {
             JsonNode node = JsonNode.Parse(content)!;
