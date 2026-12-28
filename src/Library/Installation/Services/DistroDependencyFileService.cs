@@ -9,6 +9,7 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using LunaticPanel.Core.Abstraction.Plugin;
+using LunaticPanel.Core.Abstraction.Extensions;
 
 namespace GameHost.Games.Lib.Installation.Services;
 
@@ -18,6 +19,9 @@ internal class DistroDependencyFileService : IDistroDependencyFileService
     private readonly IPluginUserLocation _pluginUserLocation;
     private readonly ICrazyReport<DistroDependencyFileService> _crazyReport;
     private readonly IAtomicFileSystem _safeFileWriter;
+    private readonly Uri _baseUpdateUrl;
+    private readonly HttpClient _httpClient;
+    private readonly Uri _baseGithubReleaseUrl;
     private readonly JsonSerializerOptions _jsonSerializerOptions = new()
     {
         AllowTrailingCommas = true,
@@ -39,6 +43,9 @@ internal class DistroDependencyFileService : IDistroDependencyFileService
         _crazyReport = crazyReport;
         _safeFileWriter = safeFileWriter;
         _pluginUserLocation.SetUsername(InstallationInfo.USERNAME);
+        _baseGithubReleaseUrl = new Uri("https://github.com/mshimshon/GameHost.Games/releases/download/");
+        _baseUpdateUrl = new Uri("https://gamehost.mshimshon.com/release/");
+        _httpClient = new HttpClient();
     }
 
     public async Task<DistroInformationResponse> GetDistroAsync(CancellationToken ct = default)
@@ -113,9 +120,22 @@ internal class DistroDependencyFileService : IDistroDependencyFileService
         var distroInfo = await GetDistroAsync(ct);
         var depFilename = string.Format(InstallationInfo.DISTRO_DEP_FILENAME_FORMAT, distroInfo.Id, distroInfo.VersionId);
         string targetLocation = _pluginUserLocation.GetUserDownloadFor(InstallationInfo.PLUGIN_MODULE_NAME, InstallationInfo.DISTRO_DEP_FILENAME);
-        if (_debug)
+        var depCommonFilename = string.Format("dep_{0}_{1}_common.json", distroInfo.Id, distroInfo.VersionId);
+        if (!_debug)
         {
-            var depCommonFilename = string.Format("dep_{0}_{1}_common.json", distroInfo.Id, distroInfo.VersionId);
+            var registryUrl = new Uri(_baseUpdateUrl, "registry.txt");
+            string versions = await _httpClient.GetStringAsync(registryUrl);
+            var mapping = versions.Split(',').ToDictionary(p => p.Split(':')[0].ClearNewLines().ClearSpaces(), p => p.Split(':')[1].ClearNewLines().ClearSpaces());
+            var latestRelease = mapping["_"];
+            var depCommon = new Uri(_baseGithubReleaseUrl, $"v{latestRelease}/{depCommonFilename}");
+            _crazyReport.ReportInfo($"Downloading Distro Dependency File to {targetLocation}");
+            string depContent = await _httpClient.GetStringAsync(depCommon);
+            await _safeFileWriter.WriteAtomicAsync(targetLocation, depContent, ct);
+            if (!File.Exists(targetLocation))
+                throw new DistroDependencyDownloadFailedException("", "", "Failed to fetch distro dependency file or the OS is not supported.");
+        }
+        else
+        {
             //dep_debian_13_common
             _crazyReport.ReportWarning("Debug Build, Using Mockup Location.");
             string depCommonFile = _pluginUserLocation.GetUserDownloadFor(InstallationInfo.PLUGIN_MODULE_NAME, [InstallationInfo.MOCK_FOLDER], depCommonFilename);
