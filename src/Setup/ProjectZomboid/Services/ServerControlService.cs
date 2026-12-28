@@ -30,7 +30,7 @@ internal class ServerControlService : IServerControl
         _safeFileWriter = safeFileWriter;
         _pluginLocation = pluginLocation;
         _pluginLocation.SetUsername(BaseInfo.USERNAME);
-        _serviceEnvironmentFile = _pluginLocation.GetUserConfigFor(InstallationInfo.PLUGIN_MODULE_NAME, $"{BaseInfo.SERVICE_ID}.env");
+        _serviceEnvironmentFile = Pathf.CombineReadyFile([_pluginLocation.GetUserConfigBase(InstallationInfo.PLUGIN_MODULE_NAME)], $"{BaseInfo.SERVICE_ID}.env");
     }
 
     public Task ConsoleAsync(Func<string, Task> consoleStream, CancellationToken ct = default) => Task.CompletedTask;

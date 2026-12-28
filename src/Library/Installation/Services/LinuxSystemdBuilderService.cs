@@ -78,7 +78,7 @@ public sealed class LinuxSystemdBuilderService : ILinuxSystemdBuilderService
         if (_workingDirectory == default)
             _workingDirectory = Path.GetDirectoryName(_execStart);
 
-        var pathToEnvironmentFile = _pluginLocation.GetUserConfigFor(InstallationInfo.PLUGIN_MODULE_NAME, $"{_serverName}.env");
+        var pathToEnvironmentFile = Pathf.CombineReadyFile([_pluginLocation.GetUserConfigBase(InstallationInfo.PLUGIN_MODULE_NAME)], $"{_serverName}.env");
         if (!File.Exists(pathToEnvironmentFile))
             File.Create(pathToEnvironmentFile);
         var userHomeRoot = Pathf.Combine(Pathf.DirectorySeparatorChar, "home", InstallationInfo.USERNAME);
