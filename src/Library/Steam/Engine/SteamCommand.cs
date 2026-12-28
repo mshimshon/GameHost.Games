@@ -288,9 +288,18 @@ internal class SteamCommand : ISteamCommand
             .Login()
             .Quit();
         var acfPath = Pathf.CombineReadyFile([Pathf.DirectorySeparatorChar, "home", SteamInfo.USERNAME, "Steam", "steamapps"], $"appmanifest_{appid}.acf");
-        if (!File.Exists(acfPath))
+
+        string branchInfo;
+        try
+        {
+            branchInfo = await ExtractBranches(acfPath).ExecPayloadAsync<string>(ct);
+
+        }
+        catch (System.Exception)
+        {
             acfPath = await CacheAppInfoAsync(appid, ct);
-        string branchInfo = await ExtractBranches(acfPath).ExecPayloadAsync<string>(ct);
+            branchInfo = await ExtractBranches(acfPath).ExecPayloadAsync<string>(ct);
+        }
 
 
         var branches = await UpdateBranchAvailable(branchInfo, ct);

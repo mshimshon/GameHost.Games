@@ -5,11 +5,14 @@ using GameHost.Games.ProjectZomboid.Console.Services;
 using Microsoft.Extensions.DependencyInjection;
 using System.CommandLine;
 using System.Diagnostics;
-// do
-// {
-//     System.Console.WriteLine("Awaiting Debugger");
-//     await Task.Delay(1000);
-// } while (!Debugger.IsAttached);
+#if DEBUG
+do
+{
+    System.Console.WriteLine("Awaiting Debugger");
+    await Task.Delay(1000);
+} while (!Debugger.IsAttached);
+#endif
+
 var builder = new ConsoleApplicationBuilder(args);
 List<Command> extra = new();
 builder.Services.AddInstallationServices();
