@@ -154,6 +154,8 @@ internal class SteamCommand : ISteamCommand
             .ReadConsoleStandardOutput((line) => SteamCmdOutputProcessorExt.InstallProgressProcessor(line, ct, progressStatus))
             .ExitCodeFailsWithCoded("SteamInstallFailed", $"Failed to install the app {appid} using steamcmd.")
             .ExecAsync(ct);
+
+
     }
 
     public async Task InstallAppAsync(string appid, string beta, bool validate, bool anonymous, Func<string, CancellationToken, Task> progressStatus, CancellationToken ct = default)
@@ -181,6 +183,7 @@ internal class SteamCommand : ISteamCommand
 
     public async Task InstallAppAsync(string appid, string beta, string betaPassword, bool validate, bool anonymous, Func<string, CancellationToken, Task> progressStatus, CancellationToken ct = default)
     {
+
         var command = CommandBuilder
         .Create(_steamBin)
         .AppUpdate(appid, beta, betaPassword, validate)

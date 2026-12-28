@@ -37,9 +37,8 @@ internal class SteamInstallation : ISteamInstallation
     {
         await DownloadSteamAsync(ct);
         await ArchiveUtilityExt.ExtractTo(_downloadTarget, _installTarget, ArchiveType.TarGz);
-        await _linuxCommand
-            .BuildCommand($"chown -R {SteamInfo.USERNAME} {_installTarget}")
-            .AndCommand($"chmod -R ug+rwX {_installTarget}")
+
+        await _linuxCommand.FixPermissions(SteamInfo.USERNAME, "ug+rwX", $"{Pathf.Combine(Pathf.DirectorySeparatorChar, "home", SteamInfo.USERNAME)}", true)
             .ExitCodeFailsWithCoded("SetOwnershipFailed", "Failed to set ownership of the steam folder.")
             .ExecAsync(ct);
 
@@ -50,6 +49,7 @@ internal class SteamInstallation : ISteamInstallation
             .AsUser(SteamInfo.USERNAME)
             .ExitCodeFailsWithCoded("FailedToInitializeSteamCmd", "Failed to initialize steam cmd.")
             .ExecAsync(ct);
+
 
     }
 
@@ -62,6 +62,8 @@ internal class SteamInstallation : ISteamInstallation
                 await downloadStream.CopyToAsync(fileStream);
 
         }
-
+        await _linuxCommand.FixPermissions(SteamInfo.USERNAME, "ug+rwX", $"{_downloadTarget}", false)
+            .ExitCodeFailsWithCoded("SetOwnershipFailed", "Failed to set ownership of the steam folder.")
+            .ExecAsync(ct);
     }
 }
