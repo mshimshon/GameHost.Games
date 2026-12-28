@@ -22,13 +22,7 @@ internal class DistroDependencyFileService : IDistroDependencyFileService
     private readonly Uri _baseUpdateUrl;
     private readonly HttpClient _httpClient;
     private readonly Uri _baseGithubReleaseUrl;
-    private readonly JsonSerializerOptions _jsonSerializerOptions = new()
-    {
-        AllowTrailingCommas = true,
-        PropertyNameCaseInsensitive = true,
-        ReferenceHandler = ReferenceHandler.IgnoreCycles,
-        ReadCommentHandling = JsonCommentHandling.Skip
-    };
+
 #if DEBUG
     private readonly bool _debug = true;
 
@@ -120,7 +114,11 @@ internal class DistroDependencyFileService : IDistroDependencyFileService
         var distroInfo = await GetDistroAsync(ct);
         var depFilename = string.Format(InstallationInfo.DISTRO_DEP_FILENAME_FORMAT, distroInfo.Id, distroInfo.VersionId);
         string targetLocation = _pluginUserLocation.GetUserDownloadFor(InstallationInfo.PLUGIN_MODULE_NAME, InstallationInfo.DISTRO_DEP_FILENAME);
+        string dependenciesLocation = Pathf.Combine(AppContext.BaseDirectory, "config", "dependencies.json");
         var depCommonFilename = string.Format("dep_{0}_{1}_common.json", distroInfo.Id, distroInfo.VersionId);
+        var resultDependencies = await File.ReadAllTextAsync(dependenciesLocation, ct);
+        var specificDepLoaded = JsonSerializer.Deserialize<List<InstallerDependencyFileResponse>>(resultDependencies, JsonCommonExt.Options)!;
+        string commonDependencies;
         if (!_debug)
         {
             var registryUrl = new Uri(_baseUpdateUrl, "registry.txt");
@@ -129,53 +127,30 @@ internal class DistroDependencyFileService : IDistroDependencyFileService
             var latestRelease = mapping["_"];
             var depCommon = new Uri(_baseGithubReleaseUrl, $"v{latestRelease}/{depCommonFilename}");
             _crazyReport.ReportInfo($"Downloading Distro Dependency File to {targetLocation}");
-            string depContent = await _httpClient.GetStringAsync(depCommon);
-            await _safeFileWriter.WriteAtomicAsync(targetLocation, depContent, ct);
-            if (!File.Exists(targetLocation))
-                throw new DistroDependencyDownloadFailedException("", "", "Failed to fetch distro dependency file or the OS is not supported.");
+            commonDependencies = await _httpClient.GetStringAsync(depCommon);
         }
         else
         {
-            //dep_debian_13_common
             _crazyReport.ReportWarning("Debug Build, Using Mockup Location.");
             string depCommonFile = _pluginUserLocation.GetUserDownloadFor(InstallationInfo.PLUGIN_MODULE_NAME, [InstallationInfo.MOCK_FOLDER], depCommonFilename);
             if (!File.Exists(depCommonFile))
                 throw new DistroDependencyDownloadFailedException("", "", "Failed to get dev common dependency file (File not found).");
-            List<string>? common = JsonSerializer.Deserialize<List<string>>(File.ReadAllText(depCommonFile), _jsonSerializerOptions);
-            if (common == default)
-                throw new DistroDependencyDownloadFailedException("", "", "Cannot read common dep dev file.");
-            string installerLocation = _pluginUserLocation.GetUserDownloadBase(InstallationInfo.PLUGIN_MODULE_NAME, [InstallationInfo.MOCK_FOLDER, "installers"]);
-            DistroDependencyFileResponse dependencyFile = new()
-            {
-                Common = common,
-                Specific = new()
-
-            };
-            foreach (var item in Directory.GetFiles(installerLocation, "*.tar.gz", SearchOption.TopDirectoryOnly))
-            {
-                var resultManifest = await ReadFromTarGzAsync(item, "config/manifest.json", ct);
-                var manifestLoaded = JsonSerializer.Deserialize<ManifestResponse>(resultManifest, _jsonSerializerOptions);
-                if (manifestLoaded == default)
-                    throw new DistroDependencyDownloadFailedException("", "", "Failed to extract manifest from archive.");
-                var resultDependency = await ReadFromTarGzAsync(item, "config/dependencies.json", ct);
-                var dependencyListLoaded = JsonSerializer.Deserialize<List<InstallerDependencyFileResponse>>(resultDependency, _jsonSerializerOptions);
-                var dependencyLoaded = dependencyListLoaded?
-                     .Where(p => string.Equals(p.OperatingSystem, distroInfo.Id, StringComparison.OrdinalIgnoreCase))
-                     .FirstOrDefault(p => string.Equals(p.OperatingSystemVersion, distroInfo.VersionId, StringComparison.OrdinalIgnoreCase));
-                if (dependencyLoaded == default)
-                    throw new DistroDependencyDownloadFailedException("", "", "Failed to extract manifest from archive.");
-
-                dependencyFile.Specific[manifestLoaded.Id] = dependencyLoaded.Dependencies.ToArray();
-            }
-
-            string mockDepFile = JsonSerializer.Serialize(dependencyFile, _jsonSerializerOptions);
-            _crazyReport.ReportInfo($"Creating Mock Dep File {targetLocation}");
-            await _safeFileWriter.WriteAtomicAsync(targetLocation, mockDepFile, ct);
-            if (!File.Exists(targetLocation))
-                throw new DistroDependencyDownloadFailedException("", "", "Failed to fetch distro dependency file or the OS is not supported.");
-            _crazyReport.ReportSuccess("Copied! ({targetLocation})");
+            commonDependencies = File.ReadAllText(depCommonFile);
         }
 
+        List<string>? common = JsonSerializer.Deserialize<List<string>>(commonDependencies, JsonCommonExt.Options);
+        if (common == default)
+            throw new DistroDependencyDownloadFailedException("", "", "Cannot read common dep dev file.");
+
+        DistroDependencyFileResponse dependencyFile = new()
+        {
+            Common = common,
+            Specific = specificDepLoaded.ToDictionary(p => p.OperatingSystemVersion, p => p.Dependencies.ToArray())
+        };
+
+        string depContent = JsonSerializer.Serialize(dependencyFile, JsonCommonExt.Options);
+        await _safeFileWriter.WriteAtomicAsync(targetLocation, depContent, ct);
+        _crazyReport.ReportSuccess("Copied! ({targetLocation})");
     }
 
     private DistroDependencyFileResponse ReadDependencyFile(CancellationToken ct = default)
@@ -187,7 +162,7 @@ internal class DistroDependencyFileService : IDistroDependencyFileService
         try
         {
             _crazyReport.Report(json);
-            var dependencyInfo = JsonSerializer.Deserialize<DistroDependencyFileResponse>(json, _jsonSerializerOptions);
+            var dependencyInfo = JsonSerializer.Deserialize<DistroDependencyFileResponse>(json, JsonCommonExt.Options);
             if (dependencyInfo == default)
                 throw new NullReferenceException("Dependency Info Cannot be null.");
             _crazyReport.ReportSuccess("Distro Dependency File Successfully Parsed!");
