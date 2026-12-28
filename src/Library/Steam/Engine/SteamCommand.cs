@@ -287,7 +287,7 @@ internal class SteamCommand : ISteamCommand
             .AppInfo(appid, true)
             .Login()
             .Quit();
-        var acfPath = Pathf.CombineReadyFile([Pathf.DirectorySeparatorChar, "home", SteamInfo.USERNAME, "Steam", "steamapps"], $"appmanifest_{appid}.acf");
+        var acfPath = Pathf.Combine(Pathf.DirectorySeparatorChar, "home", SteamInfo.USERNAME, "Steam", "steamapps", $"appmanifest_{appid}.acf");
 
         string branchInfo;
         try
@@ -380,7 +380,7 @@ internal class SteamCommand : ISteamCommand
 
     public async Task<string?> IsAppInstalledAsync(string appid, CancellationToken ct = default)
     {
-        var acfPath = Pathf.CombineReadyFile([Pathf.DirectorySeparatorChar, "home", SteamInfo.USERNAME, "Steam", "steamapps"], $"appmanifest_{appid}.acf");
+        var acfPath = Pathf.Combine(Pathf.DirectorySeparatorChar, "home", SteamInfo.USERNAME, "Steam", "steamapps", $"appmanifest_{appid}.acf");
         var buildId = await _linuxCommand
             .BuildCommand(""""awk -F'"' '/"buildid"/{b=$4} /"StateFlags"/{s=$4} /"BetaKey"/{if($4!="") k=$4} END{if(b && s=="4") print (k?k:"public")":"b}' """" + acfPath + """" 2>/dev/null"""")
             .PatchInStdOutAsPayload()

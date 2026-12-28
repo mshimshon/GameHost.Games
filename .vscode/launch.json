@@ -12,7 +12,7 @@
                 "pipeProgram": "wsl.exe",
                 "pipeArgs": [
                     "-d",
-                    "DebianCoding",
+                    "lpcli_deploy",
                     "--"
                 ],
                 "debuggerPath": "~/.vs-debugger/vs2022/vsdbg",
