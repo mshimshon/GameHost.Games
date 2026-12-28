@@ -285,7 +285,11 @@ internal class SteamCommand : ISteamCommand
             .Login()
             .Quit();
         var acfPath = Pathf.CombineReadyFile([Pathf.DirectorySeparatorChar, "home", SteamInfo.USERNAME, "Steam", "steamapps"], $"appmanifest_{appid}.acf");
-        var branchInfo = await ExtractBranches(acfPath).ExecPayloadAsync<string>(ct);
+        if (!File.Exists(acfPath))
+            acfPath = await CacheAppInfoAsync(appid, ct);
+        string branchInfo = await ExtractBranches(acfPath).ExecPayloadAsync<string>(ct);
+
+
         var branches = await UpdateBranchAvailable(branchInfo, ct);
         return branches.Select(p => p.Key).ToArray();
     }
@@ -315,10 +319,10 @@ internal class SteamCommand : ISteamCommand
             .PatchInStdOutAsPayload()
             .AutoCleanConsoleStream()
             .ExitCodeFailsWithCoded("SteamBranchesFailures", "Steam Command Failed to extract steam branches.");
-    public async Task<bool> IsUpdateAvailableAsync(string appid, CancellationToken ct)
+
+
+    private async Task<string> CacheAppInfoAsync(string appid, CancellationToken ct = default)
     {
-        //TODO: Fix Broken Returns Missing on failure to check update.
-        var acfPath = Pathf.CombineReadyFile([Pathf.DirectorySeparatorChar, "home", SteamInfo.USERNAME, "Steam", "steamapps"], $"appmanifest_{appid}.acf");
         var updateInfoCommand = CommandBuilder.Create(_steamBin)
             .AppInfo(appid, true)
             .Login()
@@ -333,6 +337,11 @@ internal class SteamCommand : ISteamCommand
 
         var outputFileTmp = Path.GetTempFileName();
         await _atomicFileSystem.WriteAtomicAsync(outputFileTmp, localInfo.StandardOutput, ct);
+        return outputFileTmp;
+    }
+    public async Task<bool> IsUpdateAvailableAsync(string appid, CancellationToken ct)
+    {
+        string outputFileTmp = await CacheAppInfoAsync(appid, ct);
         var updateInfo = await _linuxCommand
             .BuildCommand($"f={outputFileTmp};" + """b=$(sed -n 's/.*"buildid"[^0-9]*\([0-9]\+\).*/\1/p' "$f"|head -1); s=$(sed -n 's/.*"StateFlags"[^0-9]*\([0-9]\+\).*/\1/p' "$f"|head -1); k=$(sed -n 's/.*"BetaKey"[^"]*"\([^"]*\)".*/\1/p' "$f"|head -1); { [ -z "$b" ] || { [ -n "$s" ] && [ "$s" != 4 ]; }; }""")
             .AndCommand("echo MISSING")
