@@ -321,7 +321,7 @@ internal class SteamCommand : ISteamCommand
                 jsonArray.Add(branch.Key);
             node["SteamBranch"] = jsonArray;
             return node.ToJsonString(JsonCommonExt.Options);
-        }, ct, SteamInfo.USERNAME, "u+rwX");
+        }, ct, SteamInfo.USERNAME, "u+rwx");
         return branchUpdate;
     }
     private LinuxCommandBuilderContext ExtractBranches(string file)

@@ -83,8 +83,8 @@ public sealed class LinuxSystemdBuilderService : ILinuxSystemdBuilderService
             File.Create(pathToEnvironmentFile);
         var userHomeRoot = Pathf.Combine(Pathf.DirectorySeparatorChar, "home", InstallationInfo.USERNAME);
         var pathToLog = _pluginLocation.GetUserConfigBase(InstallationInfo.PLUGIN_MODULE_NAME, ["logs"]);
-        await _linuxCommand.FixPermissions(InstallationInfo.USERNAME, "u+rwX", userHomeRoot, true).ExecAsync(ct);
-        await _linuxCommand.FixPermissions(InstallationInfo.USERNAME, "u+rwX", pathToEnvironmentFile).ExecAsync(ct);
+        await _linuxCommand.FixPermissions(InstallationInfo.USERNAME, "u+rwx", userHomeRoot, true).ExecAsync(ct);
+        await _linuxCommand.FixPermissions(InstallationInfo.USERNAME, "u+rwx", pathToEnvironmentFile).ExecAsync(ct);
         var tmpLog = Pathf.CombineReadyFile([Pathf.DirectorySeparatorChar, "tmp", "gamehost", "logs"], $"{_serverName}.log");
 
         StringBuilder _service = new StringBuilder();
