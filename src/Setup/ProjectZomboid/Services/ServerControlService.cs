@@ -82,8 +82,8 @@ internal class ServerControlService : IServerControl
             Port = await _startParamsHelper.GetStartupValueFor("-udpport", ct) ?? "-1",
             Protocol = "UDP"
         };
-        details.ConnectionInfo.PortInfoResponses.Add(serverPort);
-        details.ConnectionInfo.PortInfoResponses.Add(serverPortUDP);
+        details.ConnectionInfo.PortInfo.Add(serverPort);
+        details.ConnectionInfo.PortInfo.Add(serverPortUDP);
         return details;
     }
 

@@ -4,5 +4,5 @@ public record ConnectionInfoResponse
 {
 
     public string Address { get; set; } = default!;
-    public List<PortInfoResponse> PortInfoResponses { get; set; } = new();
+    public List<PortInfoResponse> PortInfo { get; set; } = new();
 }
